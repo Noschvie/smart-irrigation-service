@@ -5,18 +5,17 @@
 package web
 
 import (
-	"bytes"
 	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"os"
 	"regexp"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/Noschvie/smart-irrigation-service/api"
 	"github.com/Noschvie/smart-irrigation-service/internal/viewer/auth"
 	"github.com/Noschvie/smart-irrigation-service/internal/viewer/i18n"
 )
@@ -373,10 +372,17 @@ func TestLogsHelpAndAPIDocumentation(t *testing.T) {
 		if strings.Contains(res.body, "unpkg.com") {
 			t.Errorf("%s/docs/swagger-ui.html refers to an external origin", base)
 		}
+		document, err := api.Specification.ReadFile("openapi.yaml")
+		if err != nil {
+			t.Fatal(err)
+		}
 		res = get(t, h, base+"/docs/openapi.yaml")
 		if res.code != http.StatusOK || !strings.HasPrefix(res.body, "openapi: 3.0.3") ||
 			res.header.Get("Content-Type") != "application/yaml; charset=utf-8" {
 			t.Errorf("%s/docs/openapi.yaml: %d %q", base, res.code, res.header.Get("Content-Type"))
+		}
+		if res.body != string(document) {
+			t.Errorf("%s/docs/openapi.yaml: response differs from the embedded document", base)
 		}
 
 		userHandler := newHandler(base, fixed{user})
@@ -611,21 +617,5 @@ func TestAssetVersion(t *testing.T) {
 	}
 	if v := assetVersion("dev", start); v == "dev" || v == "" {
 		t.Errorf("development build: %q", v)
-	}
-}
-
-// TestOpenAPIDocumentMatchesBackend keeps the viewer's embedded copy equal
-// to the canonical document in the repository (6.3, O-45).
-func TestOpenAPIDocumentMatchesBackend(t *testing.T) {
-	backend, err := os.ReadFile("../../../webfrontend/docs/openapi.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	viewer, err := apiDocsFiles.ReadFile("docs/openapi.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(backend, viewer) {
-		t.Error("internal/viewer/web/docs/openapi.yaml differs from webfrontend/docs/openapi.yaml; copy it over")
 	}
 }

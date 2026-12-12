@@ -51,7 +51,7 @@ jobs:
         run: go mod tidy -diff
       - name: gofmt
         run: |
-          unformatted=$(gofmt -l cmd internal test)
+          unformatted=$(gofmt -l api cmd internal test)
           if [ -n "$unformatted" ]; then
             echo "Not formatted with gofmt:" >&2
             echo "$unformatted" >&2

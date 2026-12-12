@@ -25,6 +25,7 @@ import (
 
 	"github.com/a-h/templ"
 
+	"github.com/Noschvie/smart-irrigation-service/api"
 	"github.com/Noschvie/smart-irrigation-service/internal/viewer/auth"
 	"github.com/Noschvie/smart-irrigation-service/internal/viewer/i18n"
 )
@@ -33,9 +34,6 @@ import (
 
 //go:embed static/*
 var staticFiles embed.FS
-
-//go:embed docs/openapi.yaml
-var apiDocsFiles embed.FS
 
 // languageCookieAge keeps the language choice for a year.
 const languageCookieAge = 365 * 24 * time.Hour
@@ -233,7 +231,7 @@ func (h *handler) swaggerDocs(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) openAPIDocument(w http.ResponseWriter, r *http.Request) {
-	document, err := apiDocsFiles.ReadFile("docs/openapi.yaml")
+	document, err := api.Specification.ReadFile("openapi.yaml")
 	if err != nil {
 		h.Logger.Error("reading OpenAPI document failed", "error", err)
 		http.Error(w, "API documentation unavailable", http.StatusInternalServerError)

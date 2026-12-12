@@ -308,7 +308,7 @@ cmd/irrigationd/      Go backend (entry point, wiring)
 cmd/viewer/           Web GUI (Smart Irrigation Viewer: docs/VIEWER.md)
 internal/viewer/      Packages of the viewer (config, i18n, auth, web)
 internal/             Go packages (api, control, scheduler, weather, mqtt, store, ...)
-webfrontend/docs/     Canonical OpenAPI specification
+api/                  Canonical OpenAPI specification and Go embed package
 config/               Example configuration
 test/conformance/     API conformance tests for the Go backend
 test/devicesim/       Device simulator (Loxone, Tasmota, MQTT, weather services)

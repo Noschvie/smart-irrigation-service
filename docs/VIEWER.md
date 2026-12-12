@@ -488,9 +488,9 @@ und die OpenAPI-Datei (`BASE_PATH/docs/openapi.yaml`) sind Admins
 vorbehalten (`403` sonst). Swagger UI 5.36.0 liegt im Viewer
 (`static/swagger-ui-bundle.js`, `static/swagger-ui.css`, Lizenz
 `static/SWAGGER-UI-LICENSE.txt`); es wird nichts von fremden Servern geladen
-und die normale CSP (`'self'`) gilt auch hier (O-43). Die OpenAPI-Datei ist
-eine unveraenderte Kopie von `webfrontend/docs/openapi.yaml`; ein Test haelt
-beide gleich (O-45). Das Backend liefert die Datei nicht mehr aus. Ihre
+und die normale CSP (`'self'`) gilt auch hier (O-43). Der Viewer bettet die
+kanonische Datei `api/openapi.yaml` ein und liefert sie unveraendert aus
+(O-45). Das Backend liefert die Datei nicht aus. Ihre
 Beispiele koennen veraltet sein, die tatsaechlichen
 Backend-Routen und die Viewer-Positivliste haben Vorrang.
 
