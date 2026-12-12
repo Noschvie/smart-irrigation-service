@@ -47,7 +47,7 @@ Umstellung: Browser --> Viewer (Go) --> Backend (Go)    --> Loxone / MQTT / Tasm
 | Dokument | Verwendung |
 |---|---|
 | [Web-GUI-Spezifikation](WEB-GUI-SPEZIFIKATION.md), Abschnitte 7 und 8 | Verbindliche API-Spezifikation (REST und WebSocket) zwischen Backend und Frontend fuer den GUI-Core. |
-| [API-Dokumentation](API.md) und [OpenAPI](../webfrontend/docs/openapi.yaml) | Endpunkte ausserhalb des GUI-Core, die Automationen nutzen koennen. |
+| [API-Dokumentation](API.md) und [OpenAPI](../api/openapi.yaml) | Endpunkte ausserhalb des GUI-Core, die Automationen nutzen koennen. |
 | [Backend-Issue-Vorschlaege](BACKEND-ISSUES-WEB-GUI.md) | Akzeptanzkriterien BE-01 bis BE-12 als Anforderungen an das Go-Backend. |
 | Node-Backend unter `src/` | Referenzimplementierung fuer alles, was die Dokumente nicht festlegen; bekannte Fehler laut BE-Liste ausgenommen. |
 | [Web-GUI-Implementierungsplan](WEB-GUI-IMPLEMENTIERUNGSPLAN.md) | Reihenfolge des Viewers, Stufenmodell (Port 8030, Service-Accounts), Deployment. |
@@ -76,7 +76,7 @@ Irrigation andere Anforderungen hat; sie sind in der rechten Spalte genannt.
 | Release | Images nur aus GitHub Actions nach `ghcr.io`; Tests vor dem Push; `edge` und `sha-<commit>` vom Hauptzweig, `vYYYY.MM.DD` mit GitHub-Release aus Tags; woechentlicher Rebuild; Pruefung des gepushten Images (beide Architekturen, Version, UID) | Festgelegt: Arbeitszweig ist `development`; Pull Requests gehen dorthin, `edge` und `sha-<commit>` entstehen aus `development`, Releases aus Tags. `main` erhaelt nur Releases: ein Workflow fuehrt `development` nach `main` und erzeugt Tag `vYYYY.MM.DD` und Image `YYYY.MM.DD` (E-13; Datumsversionen wie in phylax-syslog-service, festgelegt 2026-12-09, siehe `docs/RELEASE.md`). Das Image `ghcr.io/noschvie/smart-irrigation-service` enthaelt das Go-Backend; Node-Images werden hier nicht mehr veroeffentlicht |
 | Wartung | Dependabot fuer Go-Module, Actions, Docker-Images und Compose; Wartungs-Workflow prueft Go-Version und `govulncheck` | keine |
 | Tests | `go test -race -count=1 ./...` in jedem Lauf; Unit-Tests mit `httptest`-Gegenstellen; Integrationstests in einer Compose-Umgebung mit echtem Mosquitto vor dem Image-Build | Simulierte Loxone-, Tasmota- und Wetter-Gegenstellen statt Keycloak/DynSec |
-| API-Dokument | `api/openapi.yaml` im Repository; CI prueft Routen und aufgezeichnete Antworten gegen das Dokument | Bestehendes `webfrontend/docs/openapi.yaml` wird zum geprueften Dokument; Grundlage der API-Konformitaetstests (5.2) |
+| API-Dokument | `api/openapi.yaml` im Repository; CI prueft Routen und aufgezeichnete Antworten gegen das Dokument | Die kanonische Spezifikation ist Grundlage der API-Konformitaetstests (5.2) und wird vom Viewer eingebettet |
 | Arbeitsweise | Jeder Planschritt ein eigener Pull Request; der Plan fuehrt eine Statustabelle mit PR-Verweisen und Checklisten je Schritt | Statustabelle in Abschnitt 4 |
 | Sprache | PMSS-Dokumente sind englisch, deutsche Fassungen archiviert | Festgelegt: Dokumentation vorerst Deutsch; Implementierung (Code, Kommentare, Tests, Workflows) Englisch |
 

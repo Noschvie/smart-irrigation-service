@@ -83,7 +83,7 @@ IRRIGATION_TEST_TIMING=1 \
 ## OpenAPI
 
 [`../openapi/check.py`](../openapi/check.py) validiert
-`webfrontend/docs/openapi.yaml` und die aufgezeichneten Antworten.
+`api/openapi.yaml` und die aufgezeichneten Antworten.
 `--require-all` verlangt mindestens eine Aufzeichnung jeder fuer Go
 dokumentierten Operation. Undokumentierte Aufrufe und bekannte Abweichungen
 werden gesondert ausgewiesen; neue Abweichungen lassen die Pruefung

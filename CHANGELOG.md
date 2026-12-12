@@ -23,6 +23,10 @@ backend) used [Semantic Versioning](https://semver.org/).
   `test/viewer/dashboard.test.js` (CI-Job „Viewer wall panel tests“).
 
 ### Changed
+- Die kanonische OpenAPI-Spezifikation liegt jetzt unter `api/openapi.yaml`;
+  der Viewer bettet sie ueber das Paket `api` direkt ein, die bisherigen Dateien
+  unter `internal/viewer/web/docs/` und `webfrontend/docs/` entfallen (#91).
+  Das Backend liefert die Datei weiterhin nicht aus.
 - Viewer: Die Zonenverwaltung liegt jetzt im Reiter „Bewaesserung“ statt
   „Anlage“ der Einstellungen. O-42 ist durch O-46 ersetzt.
 - **Breaking:** Generische MQTT-Ventilsteuerung entfaellt; Zonen nutzen

@@ -4,7 +4,7 @@
 
 // Package api serves the REST API of the backend under /api with the paths,
 // fields, status codes and error forms of the API specification (GUI
-// specification sections 7 and 8, webfrontend/docs/openapi.yaml). Routes
+// specification sections 7 and 8, api/openapi.yaml). Routes
 // follow the Node backend; wanted deviations are listed in
 // test/conformance/deviations.go.
 package api

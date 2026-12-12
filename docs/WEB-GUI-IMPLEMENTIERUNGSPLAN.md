@@ -386,7 +386,8 @@ liegt im Viewer (keine fremde Herkunft, normale CSP) und ist wie die
 OpenAPI-Datei nur fuer Admins erreichbar; „Try it out“ laeuft unter
 `BASE_PATH/api` mit CSRF-Token und Positivliste. Festlegungen O-43 bis O-45
 (Swagger lokal, Try it out, OpenAPI-Kopie und Hilfe) vom Product Owner
-bestaetigt (2026-12-10). Automatisiert geprueft:
+bestaetigt (2026-12-10). Seit #91 entfaellt die Kopie: Der Viewer bettet
+die kanonische Datei `api/openapi.yaml` ein. Automatisiert geprueft:
 Handler-, Rollen-, Sprach-, Root-/Unterpfad-, CSP- und Browser-Tests
 (`test/viewer/logs.test.js`, `test/viewer/swagger.test.js`). Visuelle
 Pruefung und Bedienung gegen ein echtes Backend hat der Product Owner am

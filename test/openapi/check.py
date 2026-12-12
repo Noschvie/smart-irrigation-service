@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (c) 2026 Noschvie
 # Smart Irrigation Service – https://github.com/Noschvie/smart-irrigation-service
-"""Check webfrontend/docs/openapi.yaml against the backend.
+"""Check api/openapi.yaml against the backend.
 
 1. The document is valid OpenAPI.
 2. Every response recorded by the API conformance tests
@@ -37,7 +37,7 @@ from openapi_core.testing import MockRequest, MockResponse
 from openapi_spec_validator import validate
 
 ROOT = Path(__file__).resolve().parents[2]
-SPEC = ROOT / "webfrontend" / "docs" / "openapi.yaml"
+SPEC = ROOT / "api" / "openapi.yaml"
 METHODS = {"get", "put", "post", "delete", "patch"}
 HOST = "http://localhost:3000"
 

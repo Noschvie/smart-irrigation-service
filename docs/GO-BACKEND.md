@@ -39,7 +39,7 @@ Rueckfall-Anleitung und ihr Stand vor der Stilllegung sind in
 | `internal/mqtt` | Broker-Verbindung mit paho `autopaho` (wie PMSS): Senden, Tasmota-Rueckmeldungen, Feuchte, Befehle, Zonen- und Systemstatus |
 | `internal/scheduler` | Eigener Scheduler (E-02): Wochen- und Tageszeiten sowie Intervalle in einer IANA-Zeitzone (E-08), Sommer-/Winterzeit |
 | `internal/weather` | Wetter von Open-Meteo oder OpenWeatherMap, Cache, Ausfallfrist und Bewaesserungsregeln wie im Node-Backend |
-| `webfrontend/docs/openapi.yaml` | API-Spezifikation im Repository; die Auslieferung erfolgt nur durch den Viewer |
+| `api/openapi.yaml` | API-Spezifikation im Repository; die Auslieferung erfolgt nur durch den Viewer |
 | `internal/ws` | WebSocket-Server auf `IRRIGATION_WS_PORT`: `zone_update`, `moisture_update`, `mqtt_status` |
 | `internal/clock` | Uhr als Schnittstelle; Tests stellen eine kuenstliche Uhr vor, statt Laufzeiten abzuwarten |
 
@@ -560,7 +560,7 @@ Termin**, nie eine Ausfuehrungszusage. Eine IANA-Zone bleibt ueber Sommer
 und Winter dieselbe, ihr UTC-Offset nicht. Das eingefrorene Node-Backend
 liefert fuer diesen zusaetzlichen Endpunkt 404; das bedeutet fehlende
 Metadaten. Die bestehende alte GUI nutzt den neuen Endpunkt noch nicht.
-Vertrag: [API.md](API.md), [OpenAPI](../webfrontend/docs/openapi.yaml);
+Vertrag: [API.md](API.md), [OpenAPI](../api/openapi.yaml);
 Abdeckung: `TestSchedulerTimezones`, `TestDailyNextAcrossTimezones`,
 `TestAutomationsReload` (Lesezugriff aendert keine Jobs/Termine) und
 `TestServe` (Verdrahtung mit `IRRIGATION_TIMEZONE`); Konformitaet:
