@@ -114,6 +114,14 @@ func serve(ctx context.Context, getenv func(string) string, stdout io.Writer, re
 	if v, err := db.SchemaVersion(ctx); err == nil {
 		logger.Info("database opened", "path", cfg.DBPath, "schema_version", v)
 	}
+	legacyZones, err := db.LegacyMQTTZoneTargets(ctx)
+	if err != nil {
+		logger.Error("database", "op", "legacy mqtt zones", "error", err)
+		return 1
+	}
+	for _, z := range legacyZones {
+		logger.Warn("Steuerungsart mqtt wird nicht mehr unterstützt", "zone", z.ID, "name", z.Name)
+	}
 
 	appCfg, res, err := appconfig.LoadDatabase(ctx, db, cfg.ConfigFile)
 	if err != nil {
@@ -163,7 +171,6 @@ func serve(ctx context.Context, getenv func(string) string, stdout io.Writer, re
 		Actuators: actuator.Set{
 			store.MethodLoxone:  loxone,
 			store.MethodTasmota: &actuator.Tasmota{Pub: mq, Feedback: feedback},
-			store.MethodMQTT:    &actuator.GenericMQTT{Pub: mq},
 		},
 		Logger: logger.With("component", "control"),
 		Status: statusFanout{mq: mq, hub: hub},

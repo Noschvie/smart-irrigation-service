@@ -16,6 +16,9 @@ import (
 	"time"
 )
 
+// PublishTimeout limits the wait for the broker's acknowledgement.
+const PublishTimeout = 5 * time.Second
+
 // TasmotaTimeout is how long Tasmota waits for the device's feedback, as in
 // the Node backend.
 const TasmotaTimeout = 3 * time.Second

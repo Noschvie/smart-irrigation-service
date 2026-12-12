@@ -38,7 +38,7 @@
   "help.loxone.text": "Je Zone schaltet das Backend einen Ausgang des Loxone-Miniservers per HTTP: GET /dev/sps/io/<Ausgang>/1 zum Öffnen und /0 zum Schließen, mit Benutzer und Passwort (Basic Auth). Der Miniserver bestätigt nur den Befehl; einen Ventilzustand meldet er nicht.",
   "help.loxone.detail": "Administratoren tragen Adresse und Zugangsdaten unter Einstellungen ein und prüfen sie mit dem Verbindungstest. Neue Zonen legt der Viewer als Loxone-Zonen an, vorbelegt mit dem Ausgang IrrigationValve<Nummer>; der Name muss dem Ausgang im Miniserver entsprechen. Eine Sicherheitsabschaltung (Watchdog) im Miniserver wird empfohlen. Zugangsdaten zeigt der Viewer nicht an.",
   "help.mqtt.title": "MQTT-Einrichtung",
-  "help.mqtt.text": "Broker und Zugangsdaten stehen in der Konfiguration des Backends; unter Einstellungen ändern Administratoren das Basis-Topic (Standard irrigation) und die Feuchte-Einstellungen. Der Viewer zeigt den vom Backend gemeldeten Verbindungsstatus.",
+  "help.mqtt.text": "Broker, Zugangsdaten und Basis-Topic werden über die Backend-Umgebung konfiguriert. MQTT dient Tasmota, Sensoren und Statusmeldungen; generische MQTT-Ventilsteuerung wird nicht unterstützt. Der Viewer zeigt den Verbindungsstatus.",
   "help.mqtt.topics": "Topics unter dem Basis-Topic:",
   "help.mqtt.topic_moisture": "<Basis>/moisture/zone/<ID>: Bodenfeuchte der Zone in Prozent",
   "help.mqtt.topic_command": "<Basis>/command/zone/<ID>: start oder stop",

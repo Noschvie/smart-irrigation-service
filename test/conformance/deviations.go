@@ -68,9 +68,9 @@ var deviations = []Deviation{
 		Backends: []string{BackendNode},
 	},
 	{
-		ID: "BE-02-MQTT-NOT-CONNECTED", Issue: "BE-02 (#2), E-03",
-		Summary:  "generic MQTT zone while MQTT is disconnected: nothing is published, 200 success:true",
-		Target:   "HTTP 502 with success:false; the zone stays inactive",
+		ID: "NODE-GENERIC-MQTT", Issue: "PO decision 2026-12-12",
+		Summary:  "Node accepts generic MQTT control and ignores the requested method when creating zones",
+		Target:   "HTTP 400 for generic MQTT zone creation or control updates",
 		Backends: []string{BackendNode},
 	},
 	{

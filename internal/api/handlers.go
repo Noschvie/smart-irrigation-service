@@ -448,7 +448,6 @@ func (s *server) controlMethods(w http.ResponseWriter, r *http.Request) {
 		"methods": []method{
 			{"loxone", "Loxone Miniserver", false},
 			{"tasmota", "Tasmota (MQTT)", true},
-			{"mqtt", "Generisches MQTT", true},
 		},
 		"mqtt_connected": s.MQTT.Connected(),
 		"mqtt_enabled":   s.Config.Get().MQTT.Enabled,

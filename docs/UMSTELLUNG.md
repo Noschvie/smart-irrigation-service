@@ -116,7 +116,7 @@ Geraete:
 | Teil | Probelauf |
 |---|---|
 | Loxone | Geraetesimulator `devicesim:8081`; die Konfiguration wird umgeschrieben |
-| Tasmota und generisches MQTT | eigener Mosquitto der Testinstallation; der Simulator beantwortet Tasmota-Befehle |
+| Tasmota | eigener Mosquitto der Testinstallation; der Simulator beantwortet Tasmota-Befehle |
 | Feuchtesensoren, MQTT-Befehle | mit `--bridge`: Mosquitto-Bridge vom produktiven Broker, **nur empfangend** (`<baseTopic>/moisture/zone/+`, `<baseTopic>/command/zone/+`, `tele/+/SENSOR`); die Testinstallation sendet nie an den produktiven Broker |
 | Wetter | echter Wetterdienst wie produktiv |
 | Ports | REST und GUI 8031, WebSocket 3002 (nicht 3001, damit die alte GUI des Probelaufs nicht das produktive Backend anspricht), Simulator nur lokal auf 18081 |
@@ -202,6 +202,11 @@ Probeverzeichnis loeschen (Kopie der produktiven Daten).
      starten und stoppen; die Antwort enthaelt bei Tasmota `confirmed:true`.
    - Log ohne `ERROR`; aktive Zeitplaene und Daily-Check stehen beim Start
      im Log (`schedule registered`, `daily check scheduled`).
+   - Keine Warnung `Steuerungsart mqtt wird nicht mehr unterstützt`. Sonst
+     hat die Datenbank noch Zonen mit generischer MQTT-Steuerung, die das
+     Go-Backend nicht schaltet (#88): auf Loxone oder Tasmota umstellen
+     (`PUT /api/zones/{id}/control`) und, falls als aktiv gespeichert,
+     danach stoppen.
 
 ## 5. Rueckfall
 
@@ -222,7 +227,7 @@ Was nach einem Rueckfall gilt (im Umstellungstest geprueft):
 |---|---|
 | Datenbank | Node oeffnet sie unveraendert; `PRAGMA user_version` (2) und die Spalte `zones.moisture_updated_at` stoeren nicht. Node gibt die Spalte in Zonenantworten mit aus (`SELECT *`), aktualisiert sie aber nicht |
 | Feuchtewerte | Node speichert neue Messungen nur in `moisture`. Nach der Rueckkehr zu Go traegt eine solche Zone noch den Zeitpunkt der letzten Messung unter Go; ist er aelter als 24 Stunden, gilt die Messung als veraltet, bis der Sensor wieder sendet (BE-05) |
-| Historie | Eintraege der Go-Zeit bleiben; Zeitplanlaeufe tragen `schedule_<id>` statt `schedule` |
+| Historie | Eintraege der Go-Zeit bleiben; Zeitplanlaeufe tragen `schedule_<id>` statt `schedule`; uebersprungene Schritte von Altzonen mit generischer MQTT-Steuerung stehen mit `action: skipped` darin |
 | Konfiguration | `config.json` in der von Go geschriebenen Form wird von Node gelesen, MQTT-Einstellungen eingeschlossen |
 | Exporte | liegen unter `volumes/data/exports/` |
 | Verhalten | wieder das des Node-Backends, mit den bekannten Fehlern BE-01 und BE-02 (Plan, Abschnitt 8) |

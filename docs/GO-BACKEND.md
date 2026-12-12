@@ -35,7 +35,7 @@ Rueckfall-Anleitung und ihr Stand vor der Stilllegung sind in
 | `internal/api` | REST-API unter `/api` mit `net/http` und `http.ServeMux` |
 | `internal/control` | Ablaufsteuerung: einziger Ort, der Ventile schaltet; Interlock, Laeufe mit Lauf-ID und eigenem `context.Context`, Einzel- und Globalstopp (BE-01, BE-02) |
 | `internal/irrigation` | Fachlogik: Bewaesserungsentscheidung nach Feuchte (BE-05, E-06), Saisonanpassung (BE-06, E-07), Planung von Sequenzen, Daily-Check und Feuchte-Automatik; startet Sequenzen ueber den Ablaufsteuerer |
-| `internal/actuator` | Aktoren Loxone (HTTP), Tasmota (MQTT mit Rueckmeldung) und generisches MQTT hinter einer Schnittstelle |
+| `internal/actuator` | Aktoren Loxone (HTTP) und Tasmota (MQTT mit Rueckmeldung) hinter einer Schnittstelle |
 | `internal/mqtt` | Broker-Verbindung mit paho `autopaho` (wie PMSS): Senden, Tasmota-Rueckmeldungen, Feuchte, Befehle, Zonen- und Systemstatus |
 | `internal/scheduler` | Eigener Scheduler (E-02): Wochen- und Tageszeiten sowie Intervalle in einer IANA-Zeitzone (E-08), Sommer-/Winterzeit |
 | `internal/weather` | Wetter von Open-Meteo oder OpenWeatherMap, Cache, Ausfallfrist und Bewaesserungsregeln wie im Node-Backend |
@@ -323,7 +323,6 @@ loest keinen Globalstopp aus; sie verhindert nur neue Starts.
 |---|---|---|---|
 | Loxone | `GET http://<host>/dev/sps/io/<ausgang>/<1\|0>` mit Basic-Auth, 5 s | HTTP 2xx und `Code="200"` (soweit vorhanden); keine Rueckmeldung des Ventils | Netzfehler, Zeitueberschreitung, anderer Status oder Code |
 | Tasmota | `cmnd/<topic>/POWER<n>` `ON`/`OFF`, QoS 1 | Geraet meldet den Zustand ueber `stat/<topic>/POWER<n>` oder `RESULT` binnen 3 s: `confirmed:true`; keine Meldung: Erfolg mit `confirmed:false` | nicht verbunden, Senden fehlgeschlagen, Geraet meldet weiterhin den alten Zustand |
-| MQTT | Topic der Zone, `text`/`json`/`binary`, QoS 1, Retain laut Zone | Broker bestaetigt; keine Rueckmeldung des Ventils | nicht verbunden, keine Bestaetigung |
 
 Fehlt das Steuerungsziel, ist Loxone nicht eingerichtet oder MQTT nicht
 verbunden, wird nichts gesendet; der Ventilzustand bleibt dann, wie er war.
@@ -331,7 +330,7 @@ Ein Timeout ist nie eine Geraetebestaetigung. Schlaegt ein Start fehl,
 sendet der Ablaufsteuerer vorsorglich einen Abschaltbefehl.
 
 **Angeforderter und gemeldeter Zustand.** `is_active` in der Datenbank ist
-bei Loxone und MQTT der zugestellte Befehl, bei Tasmota die Meldung des
+bei Loxone der zugestellte Befehl, bei Tasmota die Meldung des
 Geraets; ein unbestaetigter Tasmota-Befehl aendert `is_active` nicht. Der
 Ablaufsteuerer fuehrt zusaetzlich offene und unklare Ventile; nach einem
 Neustart gelten die als aktiv gespeicherten Zonen als unklar und werden vom
@@ -345,7 +344,7 @@ API-Aufrufer sieht, gehen zusaetzlich an die WebSocket-Clients.
 
 | Lage | Meldung | Unit-Test | Konformitaetstest |
 |---|---|---|---|
-| Start scheitert (Loxone-Fehler, Zeitueberschreitung, Tasmota meldet den alten Zustand, MQTT nicht verbunden, kein Ziel) | HTTP 502, `success:false`; Zone bleibt inaktiv; vorsorglicher Abschaltbefehl | `TestFailedStartSwitchesOffAgain`, `TestFailureStart`, `TestZoneStartFailure` (api) | `TestZoneStartLoxoneFailure`, `TestZoneStartTasmotaStuck`, `TestZoneStartMQTTNotConnected`, `TestZoneStartWithoutTarget` |
+| Start scheitert (Loxone-Fehler, Zeitueberschreitung, Tasmota meldet den alten Zustand, MQTT nicht verbunden, kein Ziel) | HTTP 502, `success:false`; Zone bleibt inaktiv; vorsorglicher Abschaltbefehl | `TestFailedStartSwitchesOffAgain`, `TestFailureStart`, `TestZoneStartFailure`, `TestZoneStartMQTTNotConnected` (api) | `TestZoneStartLoxoneFailure`, `TestZoneStartTasmotaStuck`, `TestZoneStartWithoutTarget` |
 | Interlock: andere Zone laesst sich nicht abschalten oder bestaetigt es nicht | HTTP 502 mit `Interlock: Zone "..." konnte nicht ausgeschaltet werden`; neue Zone startet nicht, alte bleibt aktiv und `uncertain` | `TestInterlockFailingOffPreventsStart`, `TestInterlockUnconfirmedOffPreventsStart`, `TestFailureInterlock`, `TestZoneValveState` (api) | `TestZoneInterlockFailure` |
 | Einzelstopp scheitert | HTTP 502, `success:false`; gespeicherter Status bleibt, Ventil `uncertain` | `TestZoneStartFailure` (api), `TestFailureStopZoneAndStopAll` | `TestZoneStopLoxoneFailure` |
 | Globalstopp mit Teilfehlern | HTTP 502 mit `failed_zones`; uebrige Zonen werden abgeschaltet | `TestStopAllPartialFailure`, `TestFailureStopZoneAndStopAll` | `TestOperationsStopAllFailure` |
@@ -371,7 +370,7 @@ Festlegungen (vom Product Owner am 2026-12-09 freigegeben):
   die es nicht kennen, ignorieren es (GUI-Spezifikation 8.1).
 - **Status nur fuer bekannte Zustaende.** `<baseTopic>/status/zone/<id>`,
   `<baseTopic>/detail/zone/<id>` und das WebSocket-Ereignis `zone_update`
-  werden nach einem zugestellten Befehl an Loxone oder generisches MQTT und
+  werden nach einem zugestellten Befehl an Loxone und
   nach einem bestaetigten Tasmota-Befehl gesendet, nicht nach einem
   unbestaetigten. Meldet ein Tasmota-Geraet seinen Zustand spaeter (auch
   nach Ablauf der 3 Sekunden), zieht das Backend
@@ -379,7 +378,7 @@ Festlegungen (vom Product Owner am 2026-12-09 freigegeben):
   `source: tasmota_feedback` gab es dafuer schon. Ein fehlgeschlagener
   Befehl aendert keinen Status.
 - **`valve_state`.** `GET /api/zones` und `GET /api/zones/{id}` liefern
-  zusaetzlich `valve_state`: `on` = eingeschaltet (bei Loxone und MQTT der
+  zusaetzlich `valve_state`: `on` = eingeschaltet (bei Loxone der
   zugestellte Befehl, bei Tasmota bestaetigt oder vom Geraet gemeldet),
   `off` = nicht als offen bekannt, `uncertain` = Zustand unklar (Befehl
   fehlgeschlagen oder unbestaetigt, oder nach einem Neustart als aktiv
@@ -405,12 +404,29 @@ retained, wie das Node-Backend. Weitere Themen seit Schritt 6 stehen im
 Abschnitt Scheduler, Wetter, MQTT und WebSocket.
 
 **Zonen anlegen (BE-03, E-05).** `POST /api/zones` legt Steuerungsart und
-Ziel gemeinsam an: `control_method` (`loxone`, `tasmota`, `mqtt`) ist
+Ziel gemeinsam an: `control_method` (`loxone`, `tasmota`) ist
 Pflicht, ebenso das Ziel der Steuerungsart (`loxone_output`,
-`tasmota_topic` mit `tasmota_relay` 1 bis 32, `mqtt_control_topic` mit
-`mqtt_payload_format`). Sonst antwortet die API mit 400. Antwort und ID
+`tasmota_topic` mit `tasmota_relay` 1 bis 32). Sonst antwortet die API mit 400. Antwort und ID
 entsprechen dem Node-Backend. `PUT /api/zones/{id}/control` prueft das
 Ergebnis als Ganzes: Eine Steuerungsart ohne Ziel wird abgelehnt.
+Generisches MQTT ist seit der PO-Entscheidung vom 2026-12-12 nicht mehr
+verfuegbar. Vorhandene `mqtt`-Zonen werden beim Start einzeln protokolliert,
+manuelle Starts mit 400 abgelehnt und automatische Schritte (Sequenz,
+Zeitplan, Daily-Check, Feuchte-Automatik) uebersprungen; dafuer entsteht ein
+Historieneintrag mit `action: skipped`, dessen `trigger_source` den Grund
+nennt. Ueber `PUT /api/zones/{id}/control` lassen sie sich auf Loxone
+oder Tasmota umstellen. Import mit `mqtt`-Zonen wird vor jeder Aenderung mit
+400 und einer Liste der Zonen abgelehnt. Die Spalten `mqtt_control_topic`,
+`mqtt_payload_format` und `mqtt_retain` bleiben fuer den Node-Rueckfall in
+SQLite und GET-Antworten erhalten; Schreibanfragen ignorieren sie. Ein beim
+Neustart als aktiv gespeichertes Altventil bleibt aus Sicherheitsgruenden
+unklar und blockiert andere Starts (Interlock), bis es sicher geschlossen ist.
+Mit dem alten Ziel kann das Backend es nicht schliessen. Abhilfe: die Zone
+ueber `PUT /api/zones/{id}/control` auf Loxone oder Tasmota umstellen und
+danach stoppen (Einzel- oder Globalstopp). Fuer solche Altventile nimmt der
+Stopp dann das neue Ziel statt des gemerkten; sonst bleibt es beim gemerkten
+Ziel, damit ein Zielwechsel kein offenes Ventil zuruecklaesst
+(`TestLegacyMQTTActiveValveAfterRestart`).
 `DELETE /api/zones/{id}` schaltet eine offene Zone vorher ab und loescht sie
 nicht, wenn das scheitert.
 

@@ -3,7 +3,7 @@
 // Smart Irrigation Service – https://github.com/Noschvie/smart-irrigation-service
 
 // Package actuator switches zone valves: Loxone over HTTP, Tasmota over MQTT
-// with device feedback and generic MQTT (plan 5.4, BE-02, E-03). Every
+// with device feedback (plan 5.4, BE-02, E-03). Every
 // actuator returns success, failure or, for devices with feedback,
 // unconfirmed; a timeout is never taken as a confirmation.
 package actuator
@@ -18,13 +18,10 @@ import (
 type Zone struct {
 	ID           int64
 	Name         string
-	Method       string // loxone, tasmota or mqtt
+	Method       string // loxone, tasmota or a legacy value
 	LoxoneOutput string
 	TasmotaTopic string
 	TasmotaRelay int64 // 0 means relay 1
-	MQTTTopic    string
-	MQTTFormat   string // text, json or binary; empty means text
-	MQTTRetain   bool
 }
 
 // Relay returns the Tasmota relay number (1 if not set).
@@ -39,8 +36,8 @@ func (z Zone) Relay() int64 {
 type Feedback int
 
 const (
-	// NoFeedback: the device type does not report its state (Loxone,
-	// generic MQTT). The command was delivered; the valve state is the
+	// NoFeedback: the device type does not report its state (Loxone).
+	// The command was delivered; the valve state is the
 	// requested one, not a reported one.
 	NoFeedback Feedback = iota
 	// Confirmed: the device reported the requested state.

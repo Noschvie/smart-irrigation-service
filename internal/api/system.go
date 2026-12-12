@@ -219,7 +219,7 @@ func (s *server) zoneControlStats(w http.ResponseWriter, r *http.Request) {
 	}
 	required := false
 	for _, st := range stats {
-		if st.ControlMethod != nil && (*st.ControlMethod == store.MethodTasmota || *st.ControlMethod == store.MethodMQTT) && st.Count > 0 {
+		if st.ControlMethod != nil && *st.ControlMethod == store.MethodTasmota && st.Count > 0 {
 			required = true
 		}
 	}

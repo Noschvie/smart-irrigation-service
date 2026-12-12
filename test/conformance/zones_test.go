@@ -138,11 +138,15 @@ func TestZoneDelete(t *testing.T) {
 func TestZoneControlUpdate(t *testing.T) {
 	e := setup(t)
 	id, _ := e.loxoneZone(t)
-	e.Call(t, "PUT /zones/{id}/control", map[string]any{
-		"control_method": MethodMQTT, "mqtt_control_topic": "ct/valve", "mqtt_payload_format": "binary",
-	}, id).Expect(t, 200).Object(t).Success(t).Equal(t, "control_method", MethodMQTT)
-	e.zone(t, id).Equal(t, "control_method", MethodMQTT).Equal(t, "mqtt_control_topic", "ct/valve").
-		Equal(t, "mqtt_payload_format", "binary")
+	r := e.Call(t, "PUT /zones/{id}/control", map[string]any{
+		"control_method": "mqtt", "mqtt_control_topic": "ct/valve", "mqtt_payload_format": "binary",
+	}, id)
+	if e.Deviates(t, "NODE-GENERIC-MQTT", r) {
+		r.Expect(t, 200).Object(t).Success(t)
+		return
+	}
+	r.Expect(t, 400).Object(t).ErrorOnly(t)
+	e.zone(t, id).Equal(t, "control_method", MethodLoxone)
 }
 
 func TestZoneStartStopLoxone(t *testing.T) {
@@ -276,44 +280,17 @@ func TestZoneStartWithoutTarget(t *testing.T) {
 	r.Expect(t, 502).Object(t).Failure(t)
 }
 
-func TestZoneStartGenericMQTT(t *testing.T) {
+func TestZoneCreateGenericMQTTRejected(t *testing.T) {
 	e := setup(t)
-	sim := e.Sim(t)
-	sim.Reset(t)
-	e.stopAllAtEnd(t)
-	topic := "ct/" + unique("valve")
-	id := e.newZone(t, zoneSpec{Method: MethodMQTT, MQTTTopic: topic, MQTTFormat: "json"})
-
-	e.Call(t, "POST /zones/{id}/start", map[string]any{"duration": 1}, id).Expect(t, 200).Object(t).Success(t)
-	var msgs []MQTTMessage
-	Eventually(t, 5*time.Second, "MQTT control message", func() bool {
-		msgs = sim.Messages(t, topic)
-		return len(msgs) > 0
+	r := e.Call(t, "POST /zones", map[string]any{
+		"name": unique("mqtt"), "control_method": "mqtt", "mqtt_control_topic": "ct/valve",
 	})
-	var p struct {
-		State string `json:"state"`
-		Zone  string `json:"zone"`
+	if e.Deviates(t, "NODE-GENERIC-MQTT", r) {
+		id := r.Expect(t, 200).Object(t).Int(t, "id")
+		t.Cleanup(func() { e.Call(t, "DELETE /zones/{id}", nil, id) })
+		return
 	}
-	if err := json.Unmarshal([]byte(msgs[0].Payload), &p); err != nil || p.State != "ON" {
-		t.Errorf("payload %q: want JSON with state ON (%v)", msgs[0].Payload, err)
-	}
-	e.zone(t, id).Equal(t, "is_active", 1)
-
-	// Status topics of the backend: irrigation/status/zone/<id> retained.
-	Eventually(t, 5*time.Second, "retained zone status", func() bool {
-		for _, m := range sim.Messages(t, "irrigation/status/zone/") {
-			if strings.HasSuffix(m.Topic, "/"+jsonString(id)) && m.Payload == "ON" && m.Retain {
-				return true
-			}
-		}
-		return false
-	})
-
-	e.Call(t, "POST /zones/{id}/stop", nil, id).Expect(t, 200).Object(t).Success(t)
-	Eventually(t, 5*time.Second, "MQTT stop message", func() bool {
-		msgs = sim.Messages(t, topic)
-		return len(msgs) > 1 && strings.Contains(msgs[len(msgs)-1].Payload, `"OFF"`)
-	})
+	r.Expect(t, 400).Object(t).ErrorOnly(t)
 }
 
 func hasMessage(msgs []MQTTMessage, topic, payload string) bool {

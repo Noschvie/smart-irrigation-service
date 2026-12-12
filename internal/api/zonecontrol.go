@@ -44,6 +44,8 @@ func positiveInt(v any, def int64) int64 {
 func (s *server) switchFailure(w http.ResponseWriter, r *http.Request, err error) {
 	var serr *control.SwitchError
 	switch {
+	case errors.Is(err, control.ErrLegacyMQTT):
+		failure(w, http.StatusBadRequest, err.Error())
 	case errors.As(err, &serr):
 		failure(w, http.StatusBadGateway, err.Error())
 	case errors.Is(err, control.ErrWinterLock):
@@ -269,8 +271,6 @@ func zoneControl(body map[string]any) (store.ZoneControl, error) {
 	}{
 		{"loxone_output", &c.LoxoneOutput},
 		{"tasmota_topic", &c.TasmotaTopic},
-		{"mqtt_control_topic", &c.MQTTTopic},
-		{"mqtt_payload_format", &c.MQTTFormat},
 	} {
 		if *f.dst, err = optString(body, f.key); err != nil {
 			return c, err
@@ -279,7 +279,6 @@ func zoneControl(body map[string]any) (store.ZoneControl, error) {
 	if c.TasmotaRelay, err = optInt(body, "tasmota_relay"); err != nil {
 		return c, err
 	}
-	c.MQTTRetain = optBool(body, "mqtt_retain")
 	return c, nil
 }
 

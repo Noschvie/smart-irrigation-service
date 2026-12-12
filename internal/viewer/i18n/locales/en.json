@@ -38,7 +38,7 @@
   "help.loxone.text": "For each zone the backend switches an output of the Loxone Miniserver over HTTP: GET /dev/sps/io/<output>/1 to open and /0 to close, with user and password (basic auth). The Miniserver only acknowledges the command; it does not report a valve state.",
   "help.loxone.detail": "Administrators enter the address and credentials under Settings and check them with the connection test. The viewer creates new zones as Loxone zones, prefilled with the output IrrigationValve<number>; the name must match the output in the Miniserver. A safety shutdown (watchdog) in the Miniserver is recommended. The viewer never displays credentials.",
   "help.mqtt.title": "MQTT setup",
-  "help.mqtt.text": "Broker and credentials are part of the backend configuration; under Settings administrators change the base topic (default irrigation) and the moisture settings. The viewer shows the connection status reported by the backend.",
+  "help.mqtt.text": "The broker, credentials and base topic are configured through the backend environment. MQTT is used for Tasmota, sensors and status messages; generic MQTT valve control is not supported. The viewer shows the connection status.",
   "help.mqtt.topics": "Topics below the base topic:",
   "help.mqtt.topic_moisture": "<base>/moisture/zone/<id>: soil moisture of the zone in percent",
   "help.mqtt.topic_command": "<base>/command/zone/<id>: start or stop",

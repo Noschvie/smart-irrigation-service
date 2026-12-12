@@ -17,7 +17,7 @@ import (
 type ZoneTarget struct {
 	ID            int64
 	Name          string
-	Method        string // loxone, tasmota or mqtt; empty if not set
+	Method        string // loxone, tasmota, or a legacy value
 	LoxoneOutput  string
 	TasmotaTopic  string
 	TasmotaRelay  int64 // 0 if not set
@@ -64,6 +64,11 @@ func (s *Store) ZoneTarget(ctx context.Context, id int64) (ZoneTarget, bool, err
 // ActiveZoneTargets returns the zones stored as active (is_active = 1).
 func (s *Store) ActiveZoneTargets(ctx context.Context) ([]ZoneTarget, error) {
 	return s.zoneTargets(ctx, `WHERE is_active = 1 ORDER BY id`)
+}
+
+// LegacyMQTTZoneTargets returns zones requiring manual reconfiguration.
+func (s *Store) LegacyMQTTZoneTargets(ctx context.Context) ([]ZoneTarget, error) {
+	return s.zoneTargets(ctx, `WHERE control_method = '`+MethodLegacyMQTT+`' ORDER BY id`)
 }
 
 // TasmotaZoneTargets returns the zones with a Tasmota topic.
@@ -166,11 +171,11 @@ func orString(s, def string) string {
 const (
 	MethodLoxone  = "loxone"
 	MethodTasmota = "tasmota"
-	MethodMQTT    = "mqtt"
+	// MethodLegacyMQTT is the removed generic MQTT control (PO decision
+	// 2026-12-12). Zones may still carry it from the Node backend; they are
+	// never switched and must be changed to loxone or tasmota.
+	MethodLegacyMQTT = "mqtt"
 )
-
-// MQTT payload formats of generic MQTT zones.
-var payloadFormats = map[string]bool{"text": true, "json": true, "binary": true}
 
 // ZoneControl is the control part of a zone: method and target. Nil fields
 // are not set (create) or not changed (update).
@@ -179,9 +184,6 @@ type ZoneControl struct {
 	LoxoneOutput *string
 	TasmotaTopic *string
 	TasmotaRelay *int64
-	MQTTTopic    *string
-	MQTTFormat   *string
-	MQTTRetain   *bool
 }
 
 // ValidationError is an invalid request; its text is meant for the client.
@@ -196,10 +198,10 @@ func invalid(format string, a ...any) error {
 // validateControl checks that the method is known and its target is set
 // (BE-03, E-05): a zone is never stored with a method it cannot be switched
 // with.
-func validateControl(method, loxoneOutput, tasmotaTopic, mqttTopic, mqttFormat string, relay int64) error {
+func validateControl(method, loxoneOutput, tasmotaTopic string, relay int64) error {
 	switch method {
 	case "":
-		return invalid("control_method fehlt (loxone, tasmota oder mqtt)")
+		return invalid("control_method fehlt (loxone oder tasmota)")
 	case MethodLoxone:
 		if strings.TrimSpace(loxoneOutput) == "" {
 			return invalid("loxone_output fehlt für Steuerungsart loxone")
@@ -214,18 +216,8 @@ func validateControl(method, loxoneOutput, tasmotaTopic, mqttTopic, mqttFormat s
 		if relay < 1 || relay > 32 {
 			return invalid("tasmota_relay muss zwischen 1 und 32 liegen")
 		}
-	case MethodMQTT:
-		if strings.TrimSpace(mqttTopic) == "" {
-			return invalid("mqtt_control_topic fehlt für Steuerungsart mqtt")
-		}
-		if strings.ContainsAny(mqttTopic, "+#") {
-			return invalid("mqtt_control_topic darf weder + noch # enthalten")
-		}
-		if !payloadFormats[mqttFormat] {
-			return invalid("mqtt_payload_format muss text, json oder binary sein")
-		}
 	default:
-		return invalid("Unbekannte Steuerungsart %q (loxone, tasmota oder mqtt)", method)
+		return invalid("Unbekannte Steuerungsart %q (loxone oder tasmota)", method)
 	}
 	return nil
 }
@@ -255,9 +247,7 @@ func (s *Store) CreateZone(ctx context.Context, z NewZone) (int64, error) {
 	c := z.Control
 	method := deref(c.Method, "")
 	relay := deref(c.TasmotaRelay, 1)
-	format := deref(c.MQTTFormat, "text")
-	if err := validateControl(method, deref(c.LoxoneOutput, ""), deref(c.TasmotaTopic, ""),
-		deref(c.MQTTTopic, ""), format, relay); err != nil {
+	if err := validateControl(method, deref(c.LoxoneOutput, ""), deref(c.TasmotaTopic, ""), relay); err != nil {
 		return 0, err
 	}
 	position := z.Position
@@ -270,14 +260,10 @@ func (s *Store) CreateZone(ctx context.Context, z NewZone) (int64, error) {
 		}
 		return *p
 	}
-	retain := 0
-	if deref(c.MQTTRetain, false) {
-		retain = 1
-	}
 	cols := []string{"name", "position", "loxone_output", "loxone_input", "tasmota_topic", "tasmota_relay",
-		"mqtt_control_topic", "mqtt_payload_format", "mqtt_retain", "control_method", "moisture", "is_active"}
+		"control_method", "moisture", "is_active"}
 	args := []any{z.Name, position, nullable(c.LoxoneOutput), nullable(z.LoxoneInput), nullable(c.TasmotaTopic), relay,
-		nullable(c.MQTTTopic), format, retain, method, 0, 0}
+		method, 0, 0}
 	if z.DefaultMins != nil {
 		cols = append(cols, "default_duration")
 		args = append(args, *z.DefaultMins)
@@ -309,15 +295,9 @@ func (s *Store) UpdateZoneControl(ctx context.Context, id int64, c ZoneControl) 
 		if relay == 0 {
 			relay = 1
 		}
-		format := cur.MQTTFormat
-		if format == "" {
-			format = "text"
-		}
 		method := deref(c.Method, cur.Method)
 		relay = deref(c.TasmotaRelay, relay)
-		format = deref(c.MQTTFormat, format)
-		if err := validateControl(method, deref(c.LoxoneOutput, cur.LoxoneOutput), deref(c.TasmotaTopic, cur.TasmotaTopic),
-			deref(c.MQTTTopic, cur.MQTTTopic), format, relay); err != nil {
+		if err := validateControl(method, deref(c.LoxoneOutput, cur.LoxoneOutput), deref(c.TasmotaTopic, cur.TasmotaTopic), relay); err != nil {
 			return err
 		}
 		var sets []string
@@ -338,23 +318,19 @@ func (s *Store) UpdateZoneControl(ctx context.Context, id int64, c ZoneControl) 
 		if c.TasmotaRelay != nil {
 			add("tasmota_relay", *c.TasmotaRelay)
 		}
-		if c.MQTTTopic != nil {
-			add("mqtt_control_topic", *c.MQTTTopic)
-		}
-		if c.MQTTFormat != nil {
-			add("mqtt_payload_format", *c.MQTTFormat)
-		}
-		if c.MQTTRetain != nil {
-			v := 0
-			if *c.MQTTRetain {
-				v = 1
-			}
-			add("mqtt_retain", v)
-		}
 		args = append(args, id)
 		_, err = tx.ExecContext(ctx, `UPDATE zones SET `+strings.Join(sets, ", ")+` WHERE id = ?`, args...)
 		return err
 	})
+}
+
+// WriteSkippedZone records an automatic step that cannot be executed.
+func (s *Store) WriteSkippedZone(ctx context.Context, z ZoneTarget, triggerType, triggerSource, reason string) error {
+	_, err := s.db.ExecContext(ctx, `INSERT INTO history
+		(zone_id, zone_name, action, trigger_type, trigger_source, control_method)
+		VALUES (?, ?, 'skipped', ?, ?, ?)`,
+		z.ID, z.Name, orString(triggerType, "unknown"), orString(triggerSource, "unknown")+": "+reason, z.Method)
+	return err
 }
 
 // DeleteZone deletes a zone; ErrNotFound if it does not exist.

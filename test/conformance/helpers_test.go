@@ -16,7 +16,6 @@ import (
 const (
 	MethodLoxone  = "loxone"
 	MethodTasmota = "tasmota"
-	MethodMQTT    = "mqtt"
 )
 
 // zoneSpec describes a test zone and its control target.
@@ -25,8 +24,6 @@ type zoneSpec struct {
 	LoxoneOutput string
 	TasmotaTopic string
 	TasmotaRelay int
-	MQTTTopic    string
-	MQTTFormat   string
 }
 
 var seq atomic.Int64
@@ -71,13 +68,6 @@ func (spec zoneSpec) control() map[string]any {
 			relay = 1
 		}
 		ctl["tasmota_relay"] = relay
-	case MethodMQTT:
-		ctl["mqtt_control_topic"] = spec.MQTTTopic
-		format := spec.MQTTFormat
-		if format == "" {
-			format = "text"
-		}
-		ctl["mqtt_payload_format"] = format
 	}
 	return ctl
 }

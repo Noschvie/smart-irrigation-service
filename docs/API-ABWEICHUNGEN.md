@@ -80,6 +80,12 @@ Konformitaetstests markieren das Node-Verhalten als erwartete Abweichung.
 
 ## 5. Gewollte Abweichungen des Go-Backends
 
+**NODE-GENERIC-MQTT (PO 2026-12-12):** Das Node-Backend erlaubt generische
+MQTT-Ventilsteuerung; das Go-Backend akzeptiert bei Zonen nur `loxone` und
+`tasmota`. POST/PUT mit `mqtt` sowie Backups mit solchen Zonen werden mit 400
+abgelehnt. Altzonen werden nicht automatisch migriert; ihre MQTT-Spalten
+bleiben lesbar. Die MQTT-Verbindung fuer Tasmota und Sensoren bleibt bestehen.
+
 Fuer Schritt 4 (#16) ergaenzt `openapi.yaml` die Antworten des Go-Backends:
 HTTP 502 (`SwitchFailed`) bei Start, Stopp und Globalstopp, das Feld
 `confirmed` (`SwitchResponse`, E-03), `unconfirmed_zones`, `failed_zones` und
