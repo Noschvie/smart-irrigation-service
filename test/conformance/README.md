@@ -14,8 +14,9 @@ vertraut der Test-CA ueber `SSL_CERT_FILE`. Eine reale Bewaesserung kann
 dadurch nicht ausgeloest werden. Die Konfiguration `env/config.json` wird
 bei jedem Start frisch kopiert; Loxone und MQTT werden in `env/compose.yaml`
 ueber Umgebungsvariablen fuer die simulierten Dienste konfiguriert.
-Der Fehlerfall einer getrennten MQTT-Verbindung wird im API-Test
-`TestZoneStartMQTTNotConnected` mit dem echten MQTT-Aktor geprueft.
+Der Fehlerfall einer getrennten MQTT-Verbindung wird im Unit-Test
+`TestZoneStartMQTTNotConnected` (`internal/api`) mit dem echten Tasmota-Aktor
+geprueft.
 
 ```sh
 docker compose -f test/conformance/env/compose.yaml up -d --build --wait

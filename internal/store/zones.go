@@ -68,7 +68,7 @@ func (s *Store) ActiveZoneTargets(ctx context.Context) ([]ZoneTarget, error) {
 
 // LegacyMQTTZoneTargets returns zones requiring manual reconfiguration.
 func (s *Store) LegacyMQTTZoneTargets(ctx context.Context) ([]ZoneTarget, error) {
-	return s.zoneTargets(ctx, `WHERE control_method = 'mqtt' ORDER BY id`)
+	return s.zoneTargets(ctx, `WHERE control_method = '`+MethodLegacyMQTT+`' ORDER BY id`)
 }
 
 // TasmotaZoneTargets returns the zones with a Tasmota topic.
@@ -171,6 +171,10 @@ func orString(s, def string) string {
 const (
 	MethodLoxone  = "loxone"
 	MethodTasmota = "tasmota"
+	// MethodLegacyMQTT is the removed generic MQTT control (PO decision
+	// 2026-12-12). Zones may still carry it from the Node backend; they are
+	// never switched and must be changed to loxone or tasmota.
+	MethodLegacyMQTT = "mqtt"
 )
 
 // ZoneControl is the control part of a zone: method and target. Nil fields

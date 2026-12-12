@@ -344,7 +344,7 @@ API-Aufrufer sieht, gehen zusaetzlich an die WebSocket-Clients.
 
 | Lage | Meldung | Unit-Test | Konformitaetstest |
 |---|---|---|---|
-| Start scheitert (Loxone-Fehler, Zeitueberschreitung, Tasmota meldet den alten Zustand, MQTT nicht verbunden, kein Ziel) | HTTP 502, `success:false`; Zone bleibt inaktiv; vorsorglicher Abschaltbefehl | `TestFailedStartSwitchesOffAgain`, `TestFailureStart`, `TestZoneStartFailure` (api) | `TestZoneStartLoxoneFailure`, `TestZoneStartTasmotaStuck`, `TestZoneStartWithoutTarget` |
+| Start scheitert (Loxone-Fehler, Zeitueberschreitung, Tasmota meldet den alten Zustand, MQTT nicht verbunden, kein Ziel) | HTTP 502, `success:false`; Zone bleibt inaktiv; vorsorglicher Abschaltbefehl | `TestFailedStartSwitchesOffAgain`, `TestFailureStart`, `TestZoneStartFailure`, `TestZoneStartMQTTNotConnected` (api) | `TestZoneStartLoxoneFailure`, `TestZoneStartTasmotaStuck`, `TestZoneStartWithoutTarget` |
 | Interlock: andere Zone laesst sich nicht abschalten oder bestaetigt es nicht | HTTP 502 mit `Interlock: Zone "..." konnte nicht ausgeschaltet werden`; neue Zone startet nicht, alte bleibt aktiv und `uncertain` | `TestInterlockFailingOffPreventsStart`, `TestInterlockUnconfirmedOffPreventsStart`, `TestFailureInterlock`, `TestZoneValveState` (api) | `TestZoneInterlockFailure` |
 | Einzelstopp scheitert | HTTP 502, `success:false`; gespeicherter Status bleibt, Ventil `uncertain` | `TestZoneStartFailure` (api), `TestFailureStopZoneAndStopAll` | `TestZoneStopLoxoneFailure` |
 | Globalstopp mit Teilfehlern | HTTP 502 mit `failed_zones`; uebrige Zonen werden abgeschaltet | `TestStopAllPartialFailure`, `TestFailureStopZoneAndStopAll` | `TestOperationsStopAllFailure` |
@@ -411,14 +411,22 @@ entsprechen dem Node-Backend. `PUT /api/zones/{id}/control` prueft das
 Ergebnis als Ganzes: Eine Steuerungsart ohne Ziel wird abgelehnt.
 Generisches MQTT ist seit der PO-Entscheidung vom 2026-12-12 nicht mehr
 verfuegbar. Vorhandene `mqtt`-Zonen werden beim Start einzeln protokolliert,
-manuelle Starts mit 400 abgelehnt und automatische Schritte mit Historieneintrag
-uebersprungen. Ueber `PUT /api/zones/{id}/control` lassen sie sich auf Loxone
+manuelle Starts mit 400 abgelehnt und automatische Schritte (Sequenz,
+Zeitplan, Daily-Check, Feuchte-Automatik) uebersprungen; dafuer entsteht ein
+Historieneintrag mit `action: skipped`, dessen `trigger_source` den Grund
+nennt. Ueber `PUT /api/zones/{id}/control` lassen sie sich auf Loxone
 oder Tasmota umstellen. Import mit `mqtt`-Zonen wird vor jeder Aenderung mit
 400 und einer Liste der Zonen abgelehnt. Die Spalten `mqtt_control_topic`,
 `mqtt_payload_format` und `mqtt_retain` bleiben fuer den Node-Rueckfall in
 SQLite und GET-Antworten erhalten; Schreibanfragen ignorieren sie. Ein beim
 Neustart als aktiv gespeichertes Altventil bleibt aus Sicherheitsgruenden
-unklar und blockiert andere Starts, bis es sicher geschlossen ist.
+unklar und blockiert andere Starts (Interlock), bis es sicher geschlossen ist.
+Mit dem alten Ziel kann das Backend es nicht schliessen. Abhilfe: die Zone
+ueber `PUT /api/zones/{id}/control` auf Loxone oder Tasmota umstellen und
+danach stoppen (Einzel- oder Globalstopp). Fuer solche Altventile nimmt der
+Stopp dann das neue Ziel statt des gemerkten; sonst bleibt es beim gemerkten
+Ziel, damit ein Zielwechsel kein offenes Ventil zuruecklaesst
+(`TestLegacyMQTTActiveValveAfterRestart`).
 `DELETE /api/zones/{id}` schaltet eine offene Zone vorher ab und loescht sie
 nicht, wenn das scheitert.
 

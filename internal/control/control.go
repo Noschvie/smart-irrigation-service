@@ -677,7 +677,7 @@ func (c *Controller) execute(r *run, first int, release <-chan struct{}) {
 			zt, found, err := c.o.Store.ZoneTarget(ctx, st.ZoneID)
 			if err != nil {
 				c.log.Error("lookup skipped zone", "zone", st.ZoneID, "error", err)
-			} else if found && zt.Method == "mqtt" && r.spec.Kind != KindManual {
+			} else if found && zt.Method == store.MethodLegacyMQTT && r.spec.Kind != KindManual {
 				c.dbErr("write skipped history", zt.ID, c.o.Store.WriteSkippedZone(ctx, zt, r.spec.Start.Type, r.spec.Start.Source, ErrLegacyMQTT.Error()))
 			}
 			cancel()
@@ -756,7 +756,7 @@ func (c *Controller) switchOn(r *run, i int) (actuator.Result, <-chan struct{}, 
 		return actuator.Result{}, nil, err
 	}
 	z := ToZone(zt)
-	if z.Method == "mqtt" {
+	if z.Method == store.MethodLegacyMQTT {
 		c.setStep(r, i, StepSkipped, "", ErrLegacyMQTT)
 		if r.spec.Kind != KindManual {
 			c.dbErr("write skipped history", z.ID, c.o.Store.WriteSkippedZone(ctx, zt, r.spec.Start.Type, r.spec.Start.Source, ErrLegacyMQTT.Error()))
@@ -966,7 +966,7 @@ func (c *Controller) StopZone(ctx context.Context, zoneID int64, t Trigger) (act
 		var z actuator.Zone
 		switch {
 		case v != nil:
-			z = v.zone // the target the valve was switched with
+			z = stopTarget(v.zone, zt, found) // the target the valve was switched with
 		case found:
 			z = ToZone(zt)
 		default:
@@ -982,6 +982,19 @@ func (c *Controller) StopZone(ctx context.Context, zoneID int64, t Trigger) (act
 		err = waitErr
 	}
 	return res, err
+}
+
+// stopTarget returns the target to switch a known valve off with: the one
+// it was switched with, so that a changed target never leaves the old valve
+// open. A valve remembered with the removed generic MQTT control cannot be
+// switched with that target; once the zone has been changed to loxone or
+// tasmota, the current target is used, so that the valve can be closed and
+// stops blocking other starts.
+func stopTarget(remembered actuator.Zone, current store.ZoneTarget, found bool) actuator.Zone {
+	if remembered.Method == store.MethodLegacyMQTT && found && current.Method != store.MethodLegacyMQTT {
+		return ToZone(current)
+	}
+	return remembered
 }
 
 func (c *Controller) cancelOwner(zoneID int64) *run {
@@ -1072,12 +1085,15 @@ func (c *Controller) StopAll(ctx context.Context, t Trigger) (StopAllResult, err
 			return err
 		}
 		targets := map[int64]actuator.Zone{}
+		current := map[int64]store.ZoneTarget{}
 		for _, zt := range stored {
 			targets[zt.ID] = ToZone(zt)
+			current[zt.ID] = zt
 		}
 		c.mu.Lock()
 		for id, v := range c.valves {
-			targets[id] = v.zone
+			zt, ok := current[id]
+			targets[id] = stopTarget(v.zone, zt, ok)
 		}
 		c.mu.Unlock()
 		ids := make([]int64, 0, len(targets))

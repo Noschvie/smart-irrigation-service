@@ -104,7 +104,7 @@ func (s *Store) Import(ctx context.Context, zones, sequences, schedules []map[st
 	res := ImportResult{Zones: len(zones), Sequences: len(sequences), Schedules: len(schedules)}
 	var legacy []string
 	for i, z := range zones {
-		if method, ok := z["control_method"].(string); ok && method == "mqtt" {
+		if method, ok := z["control_method"].(string); ok && method == MethodLegacyMQTT {
 			legacy = append(legacy, fmt.Sprintf("%v (ID %v, zones[%d])", z["name"], z["id"], i))
 		}
 	}

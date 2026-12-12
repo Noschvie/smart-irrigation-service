@@ -15,6 +15,7 @@ import (
 	"github.com/Noschvie/smart-irrigation-service/internal/actuator"
 	"github.com/Noschvie/smart-irrigation-service/internal/actuator/actuatortest"
 	"github.com/Noschvie/smart-irrigation-service/internal/control"
+	"github.com/Noschvie/smart-irrigation-service/internal/store"
 )
 
 func TestLegacyMQTTZone(t *testing.T) {
@@ -91,6 +92,80 @@ func TestLegacyMQTTZone(t *testing.T) {
 		t.Fatal("legacy MQTT fields were changed")
 	}
 	expect(t, e.do("POST", path+"/start", nil), 200)
+}
+
+// A legacy MQTT zone stored as active (e.g. by the Node backend) is
+// uncertain after the start and blocks other starts (interlock). It cannot
+// be switched off with its old target; after the change to loxone it can,
+// and starts work again.
+func TestLegacyMQTTActiveValveAfterRestart(t *testing.T) {
+	fake := actuatortest.New()
+	e := newEnvWith(t, actuator.Set{store.MethodLoxone: fake})
+	legacyA := e.createLoxoneZone("VI_a")
+	legacyB := e.createLoxoneZone("VI_b")
+	other := e.createLoxoneZone("VI_other")
+	raw, err := sql.Open("sqlite", e.dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer raw.Close()
+	if _, err := raw.Exec(`UPDATE zones SET control_method = 'mqtt', mqtt_control_topic = 'old/topic', is_active = 1 WHERE id IN (?, ?)`, legacyA, legacyB); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.opts.Control.Recover(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	expect(t, e.do("POST", fmt.Sprintf("/api/zones/%d/start", other), nil), 502)
+	expect(t, e.do("POST", fmt.Sprintf("/api/zones/%d/stop", legacyA), nil), 502)
+	if e.zoneField(legacyA, "valve_state") != "uncertain" {
+		t.Fatal("legacy valve not uncertain")
+	}
+	if calls := fake.Calls(); len(calls) != 0 {
+		t.Fatalf("commands with a legacy target: %v", calls)
+	}
+
+	for id, out := range map[int64]string{legacyA: "VI_a", legacyB: "VI_b"} {
+		expect(t, e.do("PUT", fmt.Sprintf("/api/zones/%d/control", id), map[string]any{
+			"control_method": "loxone", "loxone_output": out,
+		}), 200)
+	}
+	expect(t, e.do("POST", fmt.Sprintf("/api/zones/%d/stop", legacyA), nil), 200)
+	o := expect(t, e.do("POST", "/api/operations/stop-all", nil), 200).object(t)
+	if o["success"] != true {
+		t.Fatalf("stop-all: %v", o)
+	}
+	want := []actuatortest.Call{{Zone: legacyA, On: false}, {Zone: legacyB, On: false}}
+	if calls := fake.Calls(); len(calls) != 2 || calls[0] != want[0] || calls[1] != want[1] {
+		t.Fatalf("calls %v, want %v", calls, want)
+	}
+	for _, id := range []int64{legacyA, legacyB} {
+		if e.zoneField(id, "is_active") != 0.0 || e.zoneField(id, "valve_state") != "off" {
+			t.Fatalf("zone %d still active or uncertain", id)
+		}
+	}
+	expect(t, e.do("POST", fmt.Sprintf("/api/zones/%d/start", other), nil), 200)
+}
+
+// A Tasmota start while MQTT is disconnected sends nothing: 502, the zone
+// stays inactive (BE-02, E-03).
+func TestZoneStartMQTTNotConnected(t *testing.T) {
+	mqtt := &fakeMQTT{}
+	e := newEnvWith(t, actuator.Set{store.MethodTasmota: &actuator.Tasmota{Pub: mqtt, Feedback: actuator.NewFeedbackHub()}})
+	o := expect(t, e.do("POST", "/api/zones", map[string]any{
+		"name": "Tasmota zone", "position": 900, "control_method": "tasmota",
+		"tasmota_topic": "garden", "tasmota_relay": 1,
+	}), 200).object(t)
+	id := int64(o["id"].(float64))
+	o = expect(t, e.do("POST", fmt.Sprintf("/api/zones/%d/start", id), map[string]any{"duration": 1}), 502).object(t)
+	if o["success"] != false || o["error"] == nil {
+		t.Fatalf("failed start: %v", o)
+	}
+	if e.zoneField(id, "is_active") != 0.0 || e.zoneField(id, "valve_state") != "off" {
+		t.Fatal("zone or valve state changed after an unsent MQTT command")
+	}
+	if len(mqtt.messages()) != 0 {
+		t.Fatal("unexpected MQTT message")
+	}
 }
 
 func TestZoneCreateIgnoresLegacyMQTTFields(t *testing.T) {
