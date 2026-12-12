@@ -46,19 +46,68 @@ const SetupModel = (() => {
 		return Number.isInteger(minutes) && minutes >= 1 && minutes <= 120 ? { body: { default_duration: minutes } } : { error: "duration" };
 	}
 
-	// zoneCreatePayload builds POST /api/zones with control method and
-	// target (BE-03): the GUI creates Loxone zones only (O-42).
+	function controlPayload(values) {
+		if (values.method === "loxone") {
+			const output = String(values.loxoneOutput ?? "").trim();
+			return output ? { body: { control_method: "loxone", loxone_output: output } } : { error: "outputInvalid" };
+		}
+		if (values.method !== "tasmota") return { error: "controlInvalid" };
+		const topic = String(values.topic ?? "").trim();
+		if (!topic || /[/+#]/.test(topic)) return { error: "topicInvalid" };
+		const relay = Number(values.relay);
+		if (!finite(values.relay) || !Number.isInteger(relay) || relay < 1 || relay > 32) return { error: "relayInvalid" };
+		return { body: { control_method: "tasmota", tasmota_topic: topic, tasmota_relay: relay } };
+	}
+
+	function zoneRunning(zone) {
+		return zone.is_active === true || zone.is_active === 1 || zone.is_active === "1";
+	}
+
+	async function updateControl(id, body, readZone, send, isOpen) {
+		const zone = await readZone(id);
+		if (!isOpen()) return { cancelled: true };
+		if (zoneRunning(zone)) return { error: "stopFirst" };
+		await send(id, body);
+		return { saved: true };
+	}
+
+	function deviceTestPayload(values) {
+		const result = controlPayload({ ...values, method: "tasmota" });
+		return result.error ? result : { body: { topic: result.body.tasmota_topic, relay: result.body.tasmota_relay } };
+	}
+
+	// backendMessageKey maps the German backend messages of the control and
+	// device test routes to translation keys, so both languages show them.
+	const backendMessages = new Map([
+		["MQTT nicht verbunden", "mqttUnavailable"],
+		["Timeout - Keine Antwort", "deviceTimeout"],
+		["Topic erforderlich", "topicInvalid"],
+		["tasmota_topic fehlt für Steuerungsart tasmota", "topicInvalid"],
+		["tasmota_topic darf weder / noch + oder # enthalten", "topicInvalid"],
+		["tasmota_relay muss zwischen 1 und 32 liegen", "relayInvalid"],
+		["relay muss eine positive Zahl sein", "relayInvalid"],
+		["loxone_output fehlt für Steuerungsart loxone", "outputInvalid"],
+		["control_method fehlt (loxone oder tasmota)", "controlInvalid"],
+		["control_method muss eine Zeichenkette sein", "controlInvalid"],
+		["Zone nicht gefunden", "zoneNotFound"],
+	]);
+	function backendMessageKey(message) {
+		const text = String(message ?? "");
+		if (backendMessages.has(text)) return backendMessages.get(text);
+		return text.startsWith("Unbekannte Steuerungsart ") ? "controlInvalid" : null;
+	}
+
 	function zoneCreatePayload(values) {
 		const name = String(values.name ?? "").trim();
-		const output = String(values.loxoneOutput ?? "").trim();
 		const duration = Number(values.defaultDuration);
-		if (!name || !output || !Number.isInteger(duration) || duration < 1 || duration > 120) return { error: "zone" };
+		if (!name || !Number.isInteger(duration) || duration < 1 || duration > 120) return { error: "zone" };
+		const control = controlPayload(values);
+		if (control.error) return control;
 		return {
 			body: {
 				name,
 				position: String(values.position ?? "").trim() || "unbekannt",
-				control_method: "loxone",
-				loxone_output: output,
+				...control.body,
 				loxone_input: "",
 				default_duration: duration,
 			},
@@ -112,7 +161,7 @@ const SetupModel = (() => {
 	}
 
 	return {
-		weatherPayload, zoneNamesPayload, defaultDuration, zoneCreatePayload, suggestedOutput,
+		weatherPayload, zoneNamesPayload, defaultDuration, zoneCreatePayload, controlPayload, deviceTestPayload, zoneRunning, updateControl, backendMessageKey, suggestedOutput,
 		seasonalPayload, seasonalPercent, dailyCheckPayload, moisturePayload,
 	};
 })();
@@ -160,6 +209,12 @@ if (typeof document !== "undefined") (() => {
 		});
 	}
 	const confirmDialog = $("#setup-confirm-dialog");
+	const controlDialog = $("#setup-control-dialog");
+	const controlForm = $("[data-control-form]");
+	let editingID = null;
+	let editingTrigger = null;
+	let openingControl = false;
+	let lockRefreshFailed = false;
 	const el = (tag, text, cls) => {
 		const node = document.createElement(tag);
 		if (text != null) node.textContent = text;
@@ -185,7 +240,11 @@ if (typeof document !== "undefined") (() => {
 		}
 		let data;
 		try { data = await response.json(); } catch { if (response.ok) throw new Error(t("error")); }
-		if (!response.ok || data?.success === false) throw new Error(data?.message || data?.error || `${t("error")} (${response.status})`);
+		if (!response.ok || data?.success === false) {
+			const message = data?.message || data?.error || `${t("error")} (${response.status})`;
+			const key = SetupModel.backendMessageKey(message);
+			throw new Error(key ? t(key) : message);
+		}
 		return data;
 	}
 
@@ -208,7 +267,7 @@ if (typeof document !== "undefined") (() => {
 
 	function inputField(form, key, title, type, value, attrs = {}) {
 		const wrapper = el("div", null, "field");
-		const id = `setup-${key}`;
+		const id = `setup-${form.dataset.fieldPrefix || ""}${key}`;
 		const label = el("label", title);
 		label.htmlFor = id;
 		const input = el("input");
@@ -224,7 +283,7 @@ if (typeof document !== "undefined") (() => {
 
 	function selectField(form, key, title, options, value) {
 		const wrapper = el("div", null, "field");
-		const id = `setup-${key}`;
+		const id = `setup-${form.dataset.fieldPrefix || ""}${key}`;
 		const label = el("label", title);
 		label.htmlFor = id;
 		const select = el("select");
@@ -341,6 +400,12 @@ if (typeof document !== "undefined") (() => {
 		for (const zone of zones) {
 			const row = el("div", null, "setup-zone-row");
 			const id = String(zone.id);
+			const targetText = zone.control_method === "tasmota"
+				? `Tasmota · ${zone.tasmota_topic || "—"} · ${t("tasmotaRelay")} ${zone.tasmota_relay ?? 1}`
+				: zone.control_method === "loxone"
+					? `Loxone · ${zone.loxone_output || "—"}`
+					: `${zone.control_method || "—"}`;
+			row.append(el("p", targetText));
 			const name = inputField(row, `zone-name-${id}`, t("zoneName"), "text", unsaved.get(id) ?? zone.name ?? "", { maxlength: "120", required: "" });
 			name.dataset.zoneName = id;
 			const duration = inputField(row, `zone-duration-${id}`, t("defaultDuration"), "number", zone.default_duration ?? 10, { min: "1", max: "120", step: "1" });
@@ -356,6 +421,16 @@ if (typeof document !== "undefined") (() => {
 					notify(t("saveOk"));
 				});
 			});
+			const edit = el("button", t("editControl"), "button button-secondary");
+			edit.type = "button";
+			edit.dataset.controlEdit = id;
+			edit.setAttribute("aria-label", `${t("editControl")}: ${zone.name || `${t("zone")} ${id}`}`);
+			edit.disabled = SetupModel.zoneRunning(zone);
+			edit.title = edit.disabled ? t("stopFirst") : "";
+			edit.addEventListener("click", () => openControl(zone, edit));
+			const hint = el("p", t("stopFirst"), "field-hint");
+			hint.dataset.controlHint = id;
+			hint.hidden = !edit.disabled;
 			const remove = el("button", t("delete"), "button button-danger");
 			remove.type = "button";
 			remove.addEventListener("click", async () => {
@@ -373,12 +448,178 @@ if (typeof document !== "undefined") (() => {
 					notify(t("saveOk"));
 				});
 			});
-			row.append(remove);
+			row.append(edit, remove, hint);
 			target.append(row);
 		}
 		target.setAttribute("aria-busy", "false");
 		renderMoistureZones();
 	}
+
+	async function currentZone(id) {
+		const zones = await request("/api/zones");
+		if (!Array.isArray(zones)) throw new Error(t("error"));
+		const zone = zones.find(item => String(item.id) === String(id));
+		if (!zone) throw new Error(t("zoneNotFound"));
+		return zone;
+	}
+
+	async function refreshControlLocks() {
+		if (!root.isConnected) { window.clearInterval(lockTimer); return; }
+		if (document.hidden) return;
+		if ($('[data-setup-panel="irrigation"]')?.hidden && !controlDialog.open) return;
+		try {
+			const zones = await request("/api/zones");
+			if (!Array.isArray(zones)) throw new Error(t("error"));
+			for (const button of root.querySelectorAll("[data-control-edit]")) {
+				const zone = zones.find(item => String(item.id) === button.dataset.controlEdit);
+				const locked = !zone || SetupModel.zoneRunning(zone);
+				button.disabled = locked;
+				button.title = locked ? t("stopFirst") : "";
+				const hint = $(`[data-control-hint="${CSS.escape(button.dataset.controlEdit)}"]`);
+				if (hint) hint.hidden = !locked;
+			}
+			if (controlDialog.open && editingID != null) {
+				const zone = zones.find(item => String(item.id) === String(editingID));
+				const locked = !zone || SetupModel.zoneRunning(zone);
+				const save = controlForm.querySelector('[type="submit"]');
+				if (save && !save.dataset.pending) save.disabled = locked;
+				if (locked) controlFeedback(t("stopFirst"), true);
+			}
+			lockRefreshFailed = false;
+		} catch (error) {
+			for (const button of root.querySelectorAll("[data-control-edit]")) button.disabled = true;
+			const save = controlForm.querySelector('[type="submit"]');
+			if (controlDialog.open && save) save.disabled = true;
+			// Report a failing refresh once, not on every interval.
+			if (!lockRefreshFailed) notify(`${t("error")}: ${error.message}`, true);
+			lockRefreshFailed = true;
+		}
+	}
+
+	function controlFields(form, zone) {
+		const method = selectField(form, "control_method", t("controlMethod"), [
+			{ value: "loxone", label: "Loxone" }, { value: "tasmota", label: "Tasmota" },
+		], zone.control_method === "tasmota" ? "tasmota" : "loxone");
+		const output = inputField(form, "loxone_output", t("loxoneOutput"), "text", zone.loxone_output || "", { maxlength: "120" });
+		const topic = inputField(form, "tasmota_topic", t("tasmotaTopic"), "text", zone.tasmota_topic || "");
+		const relay = inputField(form, "tasmota_relay", t("tasmotaRelay"), "number", zone.tasmota_relay ?? 1, { min: "1", max: "32", step: "1" });
+		const update = () => {
+			const tasmota = method.value === "tasmota";
+			output.closest(".field").hidden = tasmota;
+			topic.closest(".field").hidden = !tasmota;
+			relay.closest(".field").hidden = !tasmota;
+			output.disabled = tasmota;
+			topic.disabled = relay.disabled = !tasmota;
+			const test = form.querySelector("[data-device-test]");
+			if (test) test.hidden = !tasmota;
+		};
+		method.addEventListener("change", update);
+		update();
+		return update;
+	}
+
+	function controlValues(form) {
+		return {
+			method: form.elements.control_method.value,
+			loxoneOutput: form.elements.loxone_output.value,
+			topic: form.elements.tasmota_topic.value,
+			relay: form.elements.tasmota_relay.value,
+		};
+	}
+
+	function controlFeedback(message, failed = false) {
+		const feedback = $("[data-control-feedback]");
+		feedback.hidden = !message;
+		feedback.className = failed ? "field-error" : "";
+		feedback.textContent = message;
+	}
+
+	async function openControl(zone, trigger) {
+		if (openingControl || controlDialog.open) return;
+		openingControl = true;
+		try {
+			const current = await currentZone(zone.id);
+			if (SetupModel.zoneRunning(current)) {
+				trigger.disabled = true;
+				trigger.title = t("stopFirst");
+				$(`[data-control-hint="${CSS.escape(String(zone.id))}"]`).hidden = false;
+				notify(t("stopFirst"), true);
+				return;
+			}
+			editingID = zone.id;
+			editingTrigger = trigger;
+			controlForm.replaceChildren();
+			controlForm.dataset.fieldPrefix = "control-";
+			controlForm.noValidate = true;
+			const update = controlFields(controlForm, current);
+			const buttons = el("div", null, "button-row");
+			const test = el("button", t("testDevice"), "button button-secondary");
+			test.type = "button";
+			test.dataset.deviceTest = "";
+			test.addEventListener("click", () => testDevice(test));
+			const save = el("button", t("save"), "button button-primary");
+			save.type = "submit";
+			buttons.append(test, save);
+			controlForm.append(buttons);
+			update();
+			controlFeedback("");
+			controlDialog.showModal();
+		} catch (error) { notify(`${t("error")}: ${error.message}`, true); }
+		finally { openingControl = false; }
+	}
+
+	controlDialog.addEventListener("close", () => {
+		editingID = null;
+		if (editingTrigger?.isConnected) editingTrigger.focus();
+		else $("[data-add-zone]").focus();
+		editingTrigger = null;
+	});
+
+	async function testDevice(button) {
+		const result = SetupModel.deviceTestPayload(controlValues(controlForm));
+		if (result.error) { controlFeedback(t(result.error), true); return; }
+		const id = editingID;
+		const stillCurrent = () => controlDialog.open && editingID === id &&
+			controlForm.elements.control_method.value === "tasmota" &&
+			JSON.stringify(SetupModel.deviceTestPayload(controlValues(controlForm)).body) === JSON.stringify(result.body);
+		button.disabled = true;
+		try {
+			const data = await request("/api/tasmota/test", json(result.body));
+			if (data.current_state !== "ON" && data.current_state !== "OFF") throw new Error(t("error"));
+			if (stillCurrent()) controlFeedback(data.current_state === "ON" ? t("deviceOn") : t("deviceOff"));
+		} catch (error) { if (stillCurrent()) controlFeedback(error.message, true); }
+		finally { button.disabled = false; }
+	}
+
+	controlForm.addEventListener("input", () => controlFeedback(""));
+	controlForm.addEventListener("change", () => controlFeedback(""));
+	controlForm.addEventListener("submit", async event => {
+		event.preventDefault();
+		const result = SetupModel.controlPayload(controlValues(controlForm));
+		if (result.error) { controlFeedback(t(result.error), true); return; }
+		const button = controlForm.querySelector('[type="submit"]');
+		if (button.disabled) return;
+		const id = editingID;
+		button.disabled = true;
+		button.dataset.pending = "true";
+		let locked = false;
+		try {
+			const outcome = await SetupModel.updateControl(id, result.body, currentZone,
+				(zoneID, body) => request(`/api/zones/${encodeURIComponent(zoneID)}/control`, { ...json(body), method: "PUT" }),
+				() => controlDialog.open && editingID === id);
+			if (outcome.cancelled) return;
+			if (outcome.error) { locked = true; controlFeedback(t(outcome.error), true); return; }
+			if (controlDialog.open && editingID === id) controlDialog.close();
+			await loadZones();
+			notify(t("saveOk"));
+		} catch (error) {
+			if (controlDialog.open && editingID === id) controlFeedback(error.message, true);
+			else notify(`${t("error")}: ${error.message}`, true);
+		} finally {
+			delete button.dataset.pending;
+			button.disabled = locked;
+		}
+	});
 
 	async function saveZoneNames() {
 		const names = state.zones.map(zone => ({ id: zone.id, name: $(`[data-zone-name="${CSS.escape(String(zone.id))}"]`)?.value ?? zone.name }));
@@ -397,8 +638,7 @@ if (typeof document !== "undefined") (() => {
 		form.replaceChildren();
 		inputField(form, "name", t("zoneName"), "text", "", { required: "", maxlength: "120" });
 		inputField(form, "position", t("position"), "text", "unbekannt");
-		selectField(form, "control_method", t("controlMethod"), [{ value: "loxone", label: "Loxone" }], "loxone");
-		inputField(form, "loxone_output", t("loxoneOutput"), "text", SetupModel.suggestedOutput(state.zones), { required: "", maxlength: "120" });
+		controlFields(form, { control_method: "loxone", loxone_output: SetupModel.suggestedOutput(state.zones) });
 		inputField(form, "default_duration", t("defaultDuration"), "number", 10, { min: "1", max: "120", step: "1", required: "" });
 		const actions = el("div", null, "button-row");
 		const submit = el("button", t("createZone"), "button button-primary");
@@ -416,13 +656,13 @@ if (typeof document !== "undefined") (() => {
 	async function createZone(event) {
 		event.preventDefault();
 		const form = event.currentTarget;
-		if (!form.reportValidity()) return;
 		const data = new FormData(form);
 		const result = SetupModel.zoneCreatePayload({
 			name: data.get("name"), position: data.get("position"),
-			loxoneOutput: data.get("loxone_output"), defaultDuration: data.get("default_duration"),
+			...controlValues(form), defaultDuration: data.get("default_duration"),
 		});
-		if (result.error) { notify(t("error"), true); return; }
+		if (result.error) { notify(t(result.error === "zone" ? "error" : result.error), true); return; }
+		if (!form.reportValidity()) return;
 		await action(form.querySelector('[type="submit"]'), async () => {
 			const created = await request("/api/zones", json(result.body));
 			form.hidden = true;
@@ -600,5 +840,6 @@ if (typeof document !== "undefined") (() => {
 		const result = await request("/api/backup/export", { method: "POST", headers: { "X-CSRF-Token": csrf } });
 		$("[data-export-result]").textContent = result.saved_to ? `${t("exportSaved")}: ${result.saved_to}` : t("saveOk");
 	}));
+	const lockTimer = window.setInterval(refreshControlLocks, 10000);
 	load();
 })();

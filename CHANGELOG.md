@@ -11,7 +11,20 @@ backend) used [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- Viewer: Ventilsteuerung konfigurieren (#89, #92, Festlegungen O-46 bis O-49,
+  vom Product Owner bestaetigt): Loxone- und Tasmota-Zonen anlegen und ihre
+  Steuerung im Dialog bearbeiten (`PUT /api/zones/{id}/control`),
+  „Geraet pruefen“ als reine Statusabfrage (`POST /api/tasmota/test`, schaltet
+  nicht). Beide Routen nur fuer `irrigation-admins` in der Positivliste.
+  Laufende Zonen sind im Viewer gegen Bearbeitung gesperrt. Dashboard und
+  Zonenliste zeigen Steuerungsart und Ziel; Backend-Fehler werden in DE und EN
+  angezeigt. Tests in `api_test.go`, `test/viewer/setup.test.js` und
+  `test/viewer/dashboard.test.js` (CI-Job „Viewer wall panel tests“).
+
 ### Changed
+- Viewer: Die Zonenverwaltung liegt jetzt im Reiter „Bewaesserung“ statt
+  „Anlage“ der Einstellungen. O-42 ist durch O-46 ersetzt.
 - **Breaking:** Generische MQTT-Ventilsteuerung entfaellt; Zonen nutzen
   Loxone oder Tasmota. Altzonen mit `control_method: mqtt` werden nicht
   geschaltet und muessen umgestellt werden; Backups mit solchen Zonen werden

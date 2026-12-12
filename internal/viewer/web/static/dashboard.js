@@ -169,7 +169,12 @@
 				wrapper.append(dt, dd);
 				details.append(wrapper);
 			};
-			addFact(labels.valve, valveName(zone.loxone_output));
+			const target = zone.control_method === "tasmota"
+				? `Tasmota · ${zone.tasmota_topic || "—"} · ${labels.relay} ${zone.tasmota_relay ?? 1}`
+				: zone.control_method === "loxone"
+					? `Loxone · ${zone.loxone_output || "—"}`
+					: `${zone.control_method || "—"} · ${valveName(zone.loxone_output)}`;
+			addFact(labels.valve, target);
 			addFact(labels.lastWatered, relativeWatered(zone.last_watered));
 			addFact(labels.moisture, zone.moisture == null || zone.moisture_status === "missing" || zone.moisture_status === "invalid"
 				? labels.notReported

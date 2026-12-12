@@ -469,6 +469,7 @@ h1 { margin-bottom: 4px; font: 600 var(--fs-h1) / 1.2 var(--font-sans); letter-s
 .dialog-content { padding: var(--space-5); }
 .dialog-content h2 { margin: 0 0 var(--space-2); font-size: var(--fs-title-sm); }
 .dialog-content p { color: var(--muted); }
+.dialog-content p.field-error { color: var(--bad); }
 .dialog-actions { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-5); }
 
 .dashboard { display: grid; gap: var(--space-4); }
@@ -486,6 +487,7 @@ h1 { margin-bottom: 4px; font: 600 var(--fs-h1) / 1.2 var(--font-sans); letter-s
 .setup-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: var(--space-3); margin: var(--space-3) 0; }
 .setup-grid .field + .field { margin-top: 0; }
 .setup-grid [hidden] { display: none; }
+.setup-page [hidden] { display: none; }
 .setup-page > .panel > h2 { margin: 0 0 var(--space-3); font-size: var(--fs-h2-lg); }
 .setup-tabs { display: flex; gap: 4px; overflow-x: auto; border-bottom: 1px solid var(--line); scrollbar-width: none; }
 .setup-tab { min-height: 44px; flex: 0 0 auto; padding: 0 12px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--muted); font-size: var(--fs-ui); font-weight: 500; white-space: nowrap; cursor: pointer; }

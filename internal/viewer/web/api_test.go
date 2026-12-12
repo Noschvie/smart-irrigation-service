@@ -26,6 +26,12 @@ func TestAPIPermissionAllowlist(t *testing.T) {
 		{http.MethodDelete, "/api/zones/12", true, true},
 		{http.MethodPost, "/api/zones/12/start", false, true},
 		{http.MethodPost, "/api/zones/12/stop", false, true},
+		{http.MethodPut, "/api/zones/12/control", true, true},
+		{http.MethodPost, "/api/zones/12/control", false, false},
+		{http.MethodPut, "/api/zones/012/control", false, false},
+		{http.MethodPost, "/api/tasmota/test", true, true},
+		{http.MethodGet, "/api/tasmota/test", true, false},
+		{http.MethodPost, "/api/tasmota/query-all", false, false},
 		{http.MethodPost, "/api/operations/stop-all", false, true},
 		{http.MethodGet, "/api/sequences", false, true},
 		{http.MethodPost, "/api/sequences", true, true},
@@ -167,6 +173,12 @@ func TestAPIAuthenticationAuthorizationAndCSRF(t *testing.T) {
 		{"user read", fixed{user}, http.MethodGet, "/api/zones", "", http.StatusNoContent},
 		{"user admin read denied", fixed{user}, http.MethodGet, "/api/settings/config", "", http.StatusForbidden},
 		{"user admin write denied", fixed{user}, http.MethodPost, "/api/sequences", user.CSRFToken, http.StatusForbidden},
+		{"user control denied", fixed{user}, http.MethodPut, "/api/zones/1/control", user.CSRFToken, http.StatusForbidden},
+		{"user tasmota denied", fixed{user}, http.MethodPost, "/api/tasmota/test", user.CSRFToken, http.StatusForbidden},
+		{"admin control", fixed{admin}, http.MethodPut, "/api/zones/1/control", admin.CSRFToken, http.StatusNoContent},
+		{"admin tasmota", fixed{admin}, http.MethodPost, "/api/tasmota/test", admin.CSRFToken, http.StatusNoContent},
+		{"admin control requires csrf", fixed{admin}, http.MethodPut, "/api/zones/1/control", "", http.StatusForbidden},
+		{"admin tasmota requires csrf", fixed{admin}, http.MethodPost, "/api/tasmota/test", "", http.StatusForbidden},
 		{"user winter status", fixed{user}, http.MethodGet, "/api/settings/winter-mode", "", http.StatusNoContent},
 		{"user mqtt status", fixed{user}, http.MethodGet, "/api/mqtt/status", "", http.StatusNoContent},
 		{"unlisted request", fixed{admin}, http.MethodGet, "/api/admin", "", http.StatusForbidden},
@@ -195,8 +207,8 @@ func TestAPIAuthenticationAuthorizationAndCSRF(t *testing.T) {
 		t.Fatalf("anonymous API request should return 401 without OIDC redirect: %d %q",
 			response.code, response.header.Get("Location"))
 	}
-	if backendCalls != 4 {
-		t.Fatalf("backend received %d calls, want 4 allowed requests", backendCalls)
+	if backendCalls != 6 {
+		t.Fatalf("backend received %d calls, want 6 allowed requests", backendCalls)
 	}
 }
 

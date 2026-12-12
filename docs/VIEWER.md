@@ -399,7 +399,9 @@ am 2026-12-10 abgenommen; die Gesamtabnahme folgt in Schritt 11.
 
 Schritt 7 des Implementierungsplans (#57). Festlegungen O-39 bis O-42 in
 [Spezifikation 11.7](WEB-GUI-SPEZIFIKATION.md#117-festgelegte-und-offene-entscheidungen)
-(vom Product Owner bestaetigt 2026-12-10).
+(vom Product Owner bestaetigt 2026-12-10). Die Ventilsteuerung (#89, #92)
+folgt O-46 bis O-49 (vom Product Owner bestaetigt 2026-12-12); O-46 ersetzt
+O-42.
 
 - **Sequenzen** (`BASE_PATH/sequences`, 5.1): Schritte in gespeicherter
   Reihenfolge mit Zonenname (unbekannte Zone als „Zone {id}“), Schrittanzahl
@@ -420,10 +422,14 @@ Schritt 7 des Implementierungsplans (#57). Festlegungen O-39 bis O-42 in
   leerer API-Schluessel behaelt den gespeicherten (das Backend liefert ihn
   nie aus, das Feld wird nie vorbelegt). Loxone-Host nur lesend mit
   Verbindungstest. Zonennamen mit eigener Schaltflaeche (nur `zones`),
-  Standarddauer sofort per `PUT`, neue Loxone-Zone mit Pflicht-Ausgang,
-  Loeschen nach Bestaetigung. Wintersperre sofort (kein globaler Stopp),
+  Standarddauer sofort per `PUT`, Loxone- oder Tasmota-Zonen anlegen und
+  Steuerung im Dialog bearbeiten (bei laufender Zone gesperrt). Tasmota-Topic
+  ohne `/`, `+`, `#`, Relais 1 bis 32; „Geraet pruefen“ fragt nur den Status
+  ab und schaltet nicht. Loeschen nach Bestaetigung. Dashboard-Zonenkarten
+  zeigen die Zuordnung auch fuer Benutzer ohne Admin-Rolle.
+  Wintersperre sofort (kein globaler Stopp),
   zwoelf saisonale Faktoren in Prozent, Daily-Check in beiden Modi,
-  MQTT-Basis-Topic (MQTT wird dabei nicht eingeschaltet), Feuchte-Schwellen
+  MQTT-Status und Basis-Topic nur lesend (`IRRIGATION_MQTT_*`), Feuchte-Schwellen
   und Automatik je Feld, Datenexport mit Serverpfad (kein Download, kein
   Import).
 
@@ -431,6 +437,19 @@ Alle Schreibaufrufe laufen mit CSRF-Token ueber die Positivliste des Viewers
 (Admin-Pfade serverseitig gesperrt fuer `irrigation-users`); Fehler des
 Backends werden angezeigt, nichts wird automatisch wiederholt. Bestaetigungen
 nutzen den nativen Dialog nach O-31 (`static/confirm-dialog.js`).
+Die Zonenverwaltung liegt im Reiter „Bewaesserung“. Solange er sichtbar oder
+der Steuerungsdialog offen ist, aktualisiert der Viewer die Sperre laufender
+Zonen alle 10 Sekunden; ein fehlgeschlagener Abruf sperrt die Schaltflaechen
+und wird einmal gemeldet. Bekannte Backend-Meldungen zu Steuerung und
+Geraetetest (z. B. „MQTT nicht verbunden“, „Timeout - Keine Antwort“,
+ungueltiges Topic oder Relais) erscheinen in der Sprache der GUI; ein Test
+haelt die Zuordnung mit den Texten des Go-Backends gleich.
+Der Viewer prueft die Zonensperre vor dem Speichern erneut; da das Backend
+die Aenderung nicht atomar mit einem gleichzeitigen Zonenstart sperrt, ist
+dies keine Absicherung gegen konkurrierende API-Aufrufe.
+Eine aktive MQTT-Altzone kann wegen O-47 nicht im Viewer umgestellt werden;
+hierzu muss die Backend-API gemaess #88 verwendet und die Zone danach
+gestoppt werden.
 Die Planungsseiten werden beim direkten Aufruf und nach HTMX-Navigation
 initialisiert; wiederholte Navigationsereignisse starten keine doppelten
 Ladevorgaenge.

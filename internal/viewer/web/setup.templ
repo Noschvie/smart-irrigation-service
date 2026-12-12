@@ -45,6 +45,20 @@ templ SetupPage(meta PageMeta) {
 			data-create-zone={ i18n.Text(ctx, "setup.create_zone") }
 			data-control-method={ i18n.Text(ctx, "setup.control_method") }
 			data-loxone-output={ i18n.Text(ctx, "setup.loxone_output") }
+			data-tasmota-topic={ i18n.Text(ctx, "setup.tasmota_topic") }
+			data-tasmota-relay={ i18n.Text(ctx, "setup.tasmota_relay") }
+			data-edit-control={ i18n.Text(ctx, "setup.edit_control") }
+			data-stop-first={ i18n.Text(ctx, "setup.stop_first") }
+			data-test-device={ i18n.Text(ctx, "setup.test_device") }
+			data-device-on={ i18n.Text(ctx, "setup.device_on") }
+			data-device-off={ i18n.Text(ctx, "setup.device_off") }
+			data-topic-invalid={ i18n.Text(ctx, "setup.topic_invalid") }
+			data-relay-invalid={ i18n.Text(ctx, "setup.relay_invalid") }
+			data-output-invalid={ i18n.Text(ctx, "setup.output_invalid") }
+			data-device-timeout={ i18n.Text(ctx, "setup.device_timeout") }
+			data-mqtt-unavailable={ i18n.Text(ctx, "setup.mqtt_unavailable") }
+			data-control-invalid={ i18n.Text(ctx, "setup.control_invalid") }
+			data-zone-not-found={ i18n.Text(ctx, "setup.zone_not_found") }
 			data-position={ i18n.Text(ctx, "setup.position") }
 			data-winter={ i18n.Text(ctx, "setup.winter") }
 			data-winter-note={ i18n.Text(ctx, "setup.winter_note") }
@@ -114,15 +128,6 @@ templ SetupPage(meta PageMeta) {
 					<p data-loxone-host>{ i18n.Text(ctx, "setup.loading") }</p>
 					<button class="button button-secondary" type="button" data-loxone-test>{ i18n.Text(ctx, "setup.connection_test") }</button>
 				</section>
-				<section class="panel">
-					<div class="section-heading">
-						<div><h2>{ i18n.Text(ctx, "setup.zones_title") }</h2></div>
-						<button class="button button-primary" type="button" data-add-zone>{ i18n.Text(ctx, "setup.add_zone") }</button>
-					</div>
-					<form data-zone-create class="setup-grid" hidden></form>
-					<div data-zones aria-busy="true"><p class="dashboard-empty">{ i18n.Text(ctx, "setup.loading") }</p></div>
-					<button class="button button-primary" type="button" data-zone-names-save>{ i18n.Text(ctx, "setup.save") }</button>
-				</section>
 			</div>
 			<div class="setup-tab-panel" role="tabpanel" id="setup-panel-weather" aria-labelledby="setup-tab-weather" data-setup-panel="weather" hidden>
 				<section class="panel">
@@ -144,6 +149,15 @@ templ SetupPage(meta PageMeta) {
 				</section>
 			</div>
 			<div class="setup-tab-panel" role="tabpanel" id="setup-panel-irrigation" aria-labelledby="setup-tab-irrigation" data-setup-panel="irrigation" hidden>
+				<section class="panel">
+					<div class="section-heading">
+						<div><h2>{ i18n.Text(ctx, "setup.zones_title") }</h2></div>
+						<button class="button button-primary" type="button" data-add-zone>{ i18n.Text(ctx, "setup.add_zone") }</button>
+					</div>
+					<form data-zone-create class="setup-grid" hidden></form>
+					<div data-zones aria-busy="true"><p class="dashboard-empty">{ i18n.Text(ctx, "setup.loading") }</p></div>
+					<button class="button button-primary" type="button" data-zone-names-save>{ i18n.Text(ctx, "setup.save") }</button>
+				</section>
 				<section class="panel">
 					<h2>{ i18n.Text(ctx, "setup.winter") }</h2>
 					<p class="field-hint">{ i18n.Text(ctx, "setup.winter_note") }</p>
@@ -169,6 +183,14 @@ templ SetupPage(meta PageMeta) {
 					<p data-export-result role="status"></p>
 				</section>
 			</div>
+			@Dialog(DialogSpec{
+				ID:         "setup-control-dialog",
+				Title:      i18n.Text(ctx, "setup.edit_control"),
+				CloseLabel: i18n.Text(ctx, "setup.cancel"),
+			}) {
+				<form data-control-form></form>
+				<p data-control-feedback role="status" aria-live="polite" hidden></p>
+			}
 			@Dialog(DialogSpec{
 				ID:         "setup-confirm-dialog",
 				Title:      i18n.Text(ctx, "setup.delete_title"),
