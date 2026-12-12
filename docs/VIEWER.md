@@ -507,7 +507,8 @@ Swagger UI aktualisieren: `npm pack swagger-ui-dist@<Version>`, daraus
 
 Automatisierte Pruefungen: Handler-Tests fuer Sprachen, Admin-Rollen, Root-
 und Unterpfad, CSP ohne fremde Herkunft, lokale Swagger-Dateien, den
-geschuetzten OpenAPI-Abruf und den Gleichstand der OpenAPI-Kopie;
+geschuetzten OpenAPI-Abruf und die unveraenderte Auslieferung der
+eingebetteten Datei `api/openapi.yaml`;
 `test/viewer/logs.test.js` fuer Laden, Reihenfolge, Marker (auch
 Gross-/Kleinschreibung), lokales Filtern, Leeren und den optionalen Timer;
 `test/viewer/swagger.test.js` fuer den Abruf der OpenAPI-Datei, das Laden des
