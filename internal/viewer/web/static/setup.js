@@ -76,6 +76,27 @@ const SetupModel = (() => {
 		return result.error ? result : { body: { topic: result.body.tasmota_topic, relay: result.body.tasmota_relay } };
 	}
 
+	// backendMessageKey maps the German backend messages of the control and
+	// device test routes to translation keys, so both languages show them.
+	const backendMessages = new Map([
+		["MQTT nicht verbunden", "mqttUnavailable"],
+		["Timeout - Keine Antwort", "deviceTimeout"],
+		["Topic erforderlich", "topicInvalid"],
+		["tasmota_topic fehlt für Steuerungsart tasmota", "topicInvalid"],
+		["tasmota_topic darf weder / noch + oder # enthalten", "topicInvalid"],
+		["tasmota_relay muss zwischen 1 und 32 liegen", "relayInvalid"],
+		["relay muss eine positive Zahl sein", "relayInvalid"],
+		["loxone_output fehlt für Steuerungsart loxone", "outputInvalid"],
+		["control_method fehlt (loxone oder tasmota)", "controlInvalid"],
+		["control_method muss eine Zeichenkette sein", "controlInvalid"],
+		["Zone nicht gefunden", "zoneNotFound"],
+	]);
+	function backendMessageKey(message) {
+		const text = String(message ?? "");
+		if (backendMessages.has(text)) return backendMessages.get(text);
+		return text.startsWith("Unbekannte Steuerungsart ") ? "controlInvalid" : null;
+	}
+
 	function zoneCreatePayload(values) {
 		const name = String(values.name ?? "").trim();
 		const duration = Number(values.defaultDuration);
@@ -140,7 +161,7 @@ const SetupModel = (() => {
 	}
 
 	return {
-		weatherPayload, zoneNamesPayload, defaultDuration, zoneCreatePayload, controlPayload, deviceTestPayload, zoneRunning, updateControl, suggestedOutput,
+		weatherPayload, zoneNamesPayload, defaultDuration, zoneCreatePayload, controlPayload, deviceTestPayload, zoneRunning, updateControl, backendMessageKey, suggestedOutput,
 		seasonalPayload, seasonalPercent, dailyCheckPayload, moisturePayload,
 	};
 })();
@@ -193,6 +214,7 @@ if (typeof document !== "undefined") (() => {
 	let editingID = null;
 	let editingTrigger = null;
 	let openingControl = false;
+	let lockRefreshFailed = false;
 	const el = (tag, text, cls) => {
 		const node = document.createElement(tag);
 		if (text != null) node.textContent = text;
@@ -220,17 +242,8 @@ if (typeof document !== "undefined") (() => {
 		try { data = await response.json(); } catch { if (response.ok) throw new Error(t("error")); }
 		if (!response.ok || data?.success === false) {
 			const message = data?.message || data?.error || `${t("error")} (${response.status})`;
-			const translations = {
-				"MQTT nicht verbunden": "mqttUnavailable",
-				"Timeout - Keine Antwort": "deviceTimeout",
-				"tasmota_topic fehlt für Steuerungsart tasmota": "topicInvalid",
-				"tasmota_topic darf weder / noch + oder # enthalten": "topicInvalid",
-				"tasmota_relay muss zwischen 1 und 32 liegen": "relayInvalid",
-				"loxone_output fehlt für Steuerungsart loxone": "outputInvalid",
-				"Topic erforderlich": "topicInvalid",
-				"Zone nicht gefunden": "zoneNotFound",
-			};
-			throw new Error(translations[message] ? t(translations[message]) : message);
+			const key = SetupModel.backendMessageKey(message);
+			throw new Error(key ? t(key) : message);
 		}
 		return data;
 	}
@@ -453,6 +466,7 @@ if (typeof document !== "undefined") (() => {
 	async function refreshControlLocks() {
 		if (!root.isConnected) { window.clearInterval(lockTimer); return; }
 		if (document.hidden) return;
+		if ($('[data-setup-panel="irrigation"]')?.hidden && !controlDialog.open) return;
 		try {
 			const zones = await request("/api/zones");
 			if (!Array.isArray(zones)) throw new Error(t("error"));
@@ -471,11 +485,14 @@ if (typeof document !== "undefined") (() => {
 				if (save && !save.dataset.pending) save.disabled = locked;
 				if (locked) controlFeedback(t("stopFirst"), true);
 			}
+			lockRefreshFailed = false;
 		} catch (error) {
 			for (const button of root.querySelectorAll("[data-control-edit]")) button.disabled = true;
 			const save = controlForm.querySelector('[type="submit"]');
 			if (controlDialog.open && save) save.disabled = true;
-			notify(`${t("error")}: ${error.message}`, true);
+			// Report a failing refresh once, not on every interval.
+			if (!lockRefreshFailed) notify(`${t("error")}: ${error.message}`, true);
+			lockRefreshFailed = true;
 		}
 	}
 

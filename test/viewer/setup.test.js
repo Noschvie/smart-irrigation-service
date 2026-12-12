@@ -8,6 +8,8 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
 const model = require("../../internal/viewer/web/static/setup.js");
 
 const weather = {
@@ -93,6 +95,42 @@ test("control save rechecks activity and never writes when active or cancelled",
 	assert.equal(calls.length, 0);
 	assert.deepEqual(await model.updateControl(4, body, async () => ({ is_active: 0 }), send, () => true), { saved: true });
 	assert.deepEqual(calls, [{ id: 4, body }]);
+});
+
+test("backend control and device test errors map to translated messages", () => {
+	const expected = {
+		"MQTT nicht verbunden": "mqttUnavailable",
+		"Timeout - Keine Antwort": "deviceTimeout",
+		"Topic erforderlich": "topicInvalid",
+		"tasmota_topic fehlt für Steuerungsart tasmota": "topicInvalid",
+		"tasmota_topic darf weder / noch + oder # enthalten": "topicInvalid",
+		"tasmota_relay muss zwischen 1 und 32 liegen": "relayInvalid",
+		"relay muss eine positive Zahl sein": "relayInvalid",
+		"loxone_output fehlt für Steuerungsart loxone": "outputInvalid",
+		"control_method fehlt (loxone oder tasmota)": "controlInvalid",
+		"control_method muss eine Zeichenkette sein": "controlInvalid",
+		"Zone nicht gefunden": "zoneNotFound",
+	};
+	for (const [message, key] of Object.entries(expected)) assert.equal(model.backendMessageKey(message), key, message);
+	assert.equal(model.backendMessageKey('Unbekannte Steuerungsart "mqtt" (loxone oder tasmota)'), "controlInvalid");
+	assert.equal(model.backendMessageKey("Something else"), null);
+	assert.equal(model.backendMessageKey(undefined), null);
+
+	// The mapped texts must still exist in the Go backend; a changed message
+	// would otherwise silently fall back to the untranslated German text.
+	const root = path.join(__dirname, "..", "..", "internal");
+	const sources = [];
+	const walk = dir => {
+		for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+			const file = path.join(dir, entry.name);
+			if (entry.isDirectory()) { if (entry.name !== "viewer") walk(file); }
+			else if (entry.name.endsWith(".go") && !entry.name.endsWith("_test.go")) sources.push(fs.readFileSync(file, "utf8"));
+		}
+	};
+	walk(root);
+	const backend = sources.join("\n");
+	for (const message of Object.keys(expected)) assert.ok(backend.includes(message), `backend message missing: ${message}`);
+	assert.ok(backend.includes("Unbekannte Steuerungsart %q"));
 });
 
 test("seasonal factors are exactly twelve values from 0 to 1, January first (A15)", () => {

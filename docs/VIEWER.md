@@ -399,7 +399,9 @@ am 2026-12-10 abgenommen; die Gesamtabnahme folgt in Schritt 11.
 
 Schritt 7 des Implementierungsplans (#57). Festlegungen O-39 bis O-42 in
 [Spezifikation 11.7](WEB-GUI-SPEZIFIKATION.md#117-festgelegte-und-offene-entscheidungen)
-(vom Product Owner bestaetigt 2026-12-10).
+(vom Product Owner bestaetigt 2026-12-10). Die Ventilsteuerung (#89, #92)
+folgt O-46 bis O-49 (vom Product Owner bestaetigt 2026-12-12); O-46 ersetzt
+O-42.
 
 - **Sequenzen** (`BASE_PATH/sequences`, 5.1): Schritte in gespeicherter
   Reihenfolge mit Zonenname (unbekannte Zone als „Zone {id}“), Schrittanzahl
@@ -435,6 +437,13 @@ Alle Schreibaufrufe laufen mit CSRF-Token ueber die Positivliste des Viewers
 (Admin-Pfade serverseitig gesperrt fuer `irrigation-users`); Fehler des
 Backends werden angezeigt, nichts wird automatisch wiederholt. Bestaetigungen
 nutzen den nativen Dialog nach O-31 (`static/confirm-dialog.js`).
+Die Zonenverwaltung liegt im Reiter „Bewaesserung“. Solange er sichtbar oder
+der Steuerungsdialog offen ist, aktualisiert der Viewer die Sperre laufender
+Zonen alle 10 Sekunden; ein fehlgeschlagener Abruf sperrt die Schaltflaechen
+und wird einmal gemeldet. Bekannte Backend-Meldungen zu Steuerung und
+Geraetetest (z. B. „MQTT nicht verbunden“, „Timeout - Keine Antwort“,
+ungueltiges Topic oder Relais) erscheinen in der Sprache der GUI; ein Test
+haelt die Zuordnung mit den Texten des Go-Backends gleich.
 Der Viewer prueft die Zonensperre vor dem Speichern erneut; da das Backend
 die Aenderung nicht atomar mit einem gleichzeitigen Zonenstart sperrt, ist
 dies keine Absicherung gegen konkurrierende API-Aufrufe.

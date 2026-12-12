@@ -351,6 +351,12 @@ bis A18 (`test/viewer/planning.test.js`, `test/viewer/setup.test.js`, CI-Job
 Pruefung hat der Product Owner am 2026-12-10 abgenommen; die Gesamtabnahme
 folgt in Schritt 11.
 
+Erweiterung 2026-12-12 (#89, #92): Ventilsteuerung im Viewer nach O-46 bis
+O-49 (Loxone und Tasmota anlegen und bearbeiten, Geraetetest als
+Statusabfrage, Sperre bei laufender Zone, nur `irrigation-admins`); O-46
+ersetzt O-42. Abnahme durch den Product Owner an der Testanlage mit vier
+Tasmota-Ventilen steht aus.
+
 **Fertig, wenn:** A07 bis A18 einschliesslich Berechtigungen, Bestaetigungen
 und Backend-Fehlerfaellen erfuellt sind.
 

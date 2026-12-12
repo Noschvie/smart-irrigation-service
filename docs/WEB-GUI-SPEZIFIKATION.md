@@ -81,8 +81,8 @@ zusaetzliche Steuerungsfunktionen des Dashboards.
 
 Nicht zum bestehenden GUI-Core gehoeren: Bewaesserungshistorie als eigene Seite,
 Statistikseite, Import-/Restore-Dialog, manuelles Ausfuehren eines Zeitplans,
-Einzelstopp einer Sequenz, generische MQTT-Testnachrichten und Loeschen retained MQTT-Nachrichten. Teilweise vorhandene
-Backend-Endpunkte begruenden noch keine GUI-Anforderung.
+Einzelstopp einer Sequenz, generische MQTT-Testnachrichten und Loeschen
+retained MQTT-Nachrichten. Teilweise vorhandene Backend-Endpunkte begruenden noch keine GUI-Anforderung.
 
 ## 3. Gemeinsame Daten- und Bedienregeln
 
@@ -418,14 +418,18 @@ bei Feldwechsel per `PUT /api/zones/{id}` mit
 `{"default_duration":10}` gespeichert. Bestandsvalidierung: ganze Zahl 1 bis
 120 Minuten, danach Liste neu laden.
 
+Die Zonenverwaltung liegt im Reiter „Bewaesserung“ der Einstellungen.
 Zonenliste und Dashboard zeigen Steuerungsart und Ziel. Admins legen Loxone-
 oder Tasmota-Zonen mit `POST /api/zones` an und bearbeiten das Ziel per
 `PUT /api/zones/{id}/control` im nativen Dialog (O-46 bis O-49). Loxone
 benoetigt einen Ausgang, vorgeschlagen als `IrrigationValve{hoechste ID + 1}`;
 Tasmota benoetigt ein Topic ohne `/`, `+`, `#` und ein Relais 1 bis 32.
 Das Backend vergibt die ID. Fuer laufende Zonen ist die Bearbeitung gesperrt;
-der Viewer prueft den Status beim Oeffnen und vor dem Speichern erneut.
-Der reine Geraetest `POST /api/tasmota/test` liest den Relaisstatus, schaltet
+der Viewer prueft den Status beim Oeffnen und vor dem Speichern erneut und
+aktualisiert die Sperre alle 10 Sekunden, solange der Reiter sichtbar ist.
+Fehlermeldungen des Backends zu Steuerung und Geraetetest werden in der
+Sprache der GUI angezeigt.
+Der reine Geraetetest `POST /api/tasmota/test` liest den Relaisstatus, schaltet
 aber nicht. Probeschalten erfolgt durch den regulaeren Zonenstart im Dashboard.
 Loeschen nach Bestaetigung via `DELETE /api/zones/{id}`.
 
@@ -1236,14 +1240,14 @@ Layoutanforderung darf eine Aenderung der bestehenden Backend-API voraussetzen.
 | O-39 | Rollen und Bestaetigungen in Planung und Administration | Festgelegt 2026-12-10 (#57), vom Product Owner bestaetigt 2026-12-10: Sequenzen und Zeitplaene sehen beide Rollen; eine Sequenz starten duerfen beide Rollen (Positivliste O-23). Erstellen, Bearbeiten, Loeschen und Aktivieren/Deaktivieren bleiben `irrigation-admins` vorbehalten; `irrigation-users` erhalten diese Schaltflaechen nicht, der Viewer weist die Schreibaufrufe zusaetzlich serverseitig ab. Die Einstellungen (`/setup`) sind nur fuer Admins (11.10). Starten und Loeschen (Sequenz, Zeitplan, Zone) bestaetigt ein Dialog nach O-31 mit Name und, beim Start, Summe der Basislaufzeiten; Escape und Abbrechen senden nichts. Aktivieren/Deaktivieren und Feldwechsel speichern ohne Dialog. Die Startmeldung nennt `run_id` (BE-11) und dass der Start nur angenommen ist (A08). |
 | O-40 | Sequenz- und Zeitplaneditor | Festgelegt 2026-12-10 (#57), vom Product Owner bestaetigt 2026-12-10: Wie im Bestand kommt jede Zone hoechstens einmal je Sequenz vor (5.1), Laufzeit 1 bis 60 Minuten. Die Schritte erscheinen in gespeicherter Reihenfolge, neue Schritte werden angehaengt und mit der ersten noch nicht verwendeten Zone vorbelegt; ein Umsortieren gibt es nicht (Schritt entfernen und neu anhaengen). Zeitplaene: Name optional (leer als `null`), Wochentage sortiert als JSON-String, Aktivstatus beim Bearbeiten aus dem Formular und damit erhalten (Abschnitt 10). Der naechste Termin wird nur mit bekannter Zeitzone des Zeitplaners (`weekly_schedules`, BE-10) berechnet und in dieser Zone mit ihrem Namen angezeigt; sonst „Unbekannt“. Anders als im Wall-Panel (O-26) gibt es hier keine Naeherung in Browserzeit, weil diese Ansicht zum Planen dient. |
 | O-41 | Speichern im Setup | Festgelegt 2026-12-10 (#57), vom Product Owner bestaetigt 2026-12-10: Wetter speichern geht nur, wenn genau die aktuellen Formularwerte zuvor erfolgreich getestet wurden (A10); gesendet werden Wetterobjekt und die gespeicherten Zonennamen. Zonennamen werden mit eigener Schaltflaeche ueber `POST /api/settings/config` nur mit `zones` gespeichert; ohne Wetterobjekt laesst das Backend die Wettereinstellungen unveraendert, daher ist dafuer kein Wettertest noetig (Abweichung von 5.4). Ungespeicherte Namensentwuerfe bleiben beim Neuladen der Zonenliste erhalten. Das Schluesselfeld wird nie vorbelegt und nach dem Speichern geleert. Die Felder des Daily-Checks erscheinen erst bei Aktivierung, die Sequenzauswahl nur im Sequenzmodus. |
-| O-42 | Neue Zonen und MQTT | Durch O-46 ersetzt. |
+| O-42 | Neue Zonen und MQTT | Durch O-46 ersetzt (2026-12-12, #89). Bis dahin: Festgelegt 2026-12-10 (#57), vom Product Owner bestaetigt 2026-12-10; der Viewer legte nur Loxone-Zonen an. |
 | O-43 | Swagger UI im Viewer | Festgelegt 2026-12-10 (#58), vom Product Owner bestaetigt 2026-12-10: Swagger UI (`swagger-ui-dist` 5.36.0, Apache-2.0, unveraendert mit Lizenz `SWAGGER-UI-LICENSE.txt`) liegt im Viewer unter `static/` und wird mit ausgeliefert, statt wie die alte GUI von `unpkg.com` geladen zu werden. Damit gilt auf `BASE_PATH/api-docs` und `BASE_PATH/docs/swagger-ui.html` dieselbe CSP wie auf allen anderen Seiten (nur `'self'`, kein `unsafe-inline`), die Seite funktioniert ohne Internetzugang und verraet keine Aufrufe an Dritte. Das Image waechst um etwa 2 MB. Eine neue Swagger-Version wird bewusst ersetzt (Datei und Versionsangabe in der Lizenzdatei). |
 | O-44 | Try it out in der API-Dokumentation | Festgelegt 2026-12-10 (#58), vom Product Owner bestaetigt 2026-12-10: Swagger UI und `BASE_PATH/docs/openapi.yaml` sind nur fuer `irrigation-admins` (sonst `403`); die Hilfe verlinkt die Dokumentation nur fuer Admins. Jeder „Try it out“-Aufruf wird unabhaengig vom `servers`-Eintrag der OpenAPI-Datei (`localhost:3000`) auf `BASE_PATH/api` desselben Viewers umgeschrieben; andere Ziele werden nicht gesendet. Schreibaufrufe tragen den CSRF-Token der Sitzung. Es gelten dieselbe Positivliste und Rollenpruefung wie fuer die GUI (O-23): nicht freigegebene Endpunkte der Dokumentation liefern `403`. Wie in der alten Swagger-Seite muss „Try it out“ je Endpunkt bewusst eingeschaltet werden. |
 | O-45 | OpenAPI-Datei und Hilfe | Festgelegt 2026-12-10 (#58), vom Product Owner bestaetigt 2026-12-10: Der Viewer liefert eine inhaltlich unveraenderte Kopie von `webfrontend/docs/openapi.yaml` aus (6.3); ein Test haelt beide Dateien gleich, solange die alte GUI besteht. Veraltete Beispiele werden nicht im Viewer korrigiert, die Seite weist auf den Vorrang der implementierten Routen hin. Die Hilfe beschreibt die tatsaechlichen Vertraege des Go-Backends statt der Bestandsbeispiele: Loxone-Schaltbefehl `/dev/sps/io/<Ausgang>/1` bzw. `/0`, MQTT-Topics unter dem Basis-Topic, Zugriff ueber `BASE_PATH/api` mit Positivliste und Port 8030 nur im LAN. Systemlogs klassifizieren wie der Bestand gross-/kleinschreibungsgenau nach den Markern aus 6.2 („Information“ oder „errors=0“ sind keine Marker). |
-| O-46 | Steuerungsarten | Festgelegt 2026-12-12: Zonen mit Loxone oder Tasmota anlegen und bearbeiten; generisches MQTT entfaellt. MQTT-Verbindung nur ueber `IRRIGATION_MQTT_*`, Status und Basis-Topic lesend. Loxone-Ausgang vorbelegt mit hoechster ID plus eins. |
-| O-47 | Laufende Zone | Festgelegt 2026-12-12: Bearbeitung im Viewer waehrend des Betriebs gesperrt; Backend unveraendert. |
-| O-48 | Geraetest | Festgelegt 2026-12-12: Nur Statusabfrage, kein Testschalten; Probeschalten ueber den Zonenstart. |
-| O-49 | Berechtigung | Festgelegt 2026-12-12: Steuerung anlegen, bearbeiten und Geraetest nur fuer `irrigation-admins`. |
+| O-46 | Steuerungsarten | Festgelegt 2026-12-12 (#89, #92), vom Product Owner bestaetigt 2026-12-12: Zonen mit Loxone oder Tasmota anlegen und bearbeiten; generisches MQTT entfaellt (#88). Ersetzt O-42. MQTT-Verbindung nur ueber `IRRIGATION_MQTT_*`, Status und Basis-Topic lesend. Loxone-Ausgang vorbelegt mit `IrrigationValve{hoechste ID + 1}`; das Backend vergibt die ID. |
+| O-47 | Laufende Zone | Festgelegt 2026-12-12 (#89, #92), vom Product Owner bestaetigt 2026-12-12: „Steuerung bearbeiten“ ist gesperrt, solange die Zone laeuft, mit Hinweis „Zone erst stoppen“; der Viewer prueft beim Oeffnen und vor dem Speichern erneut. Das Backend bleibt unveraendert und sperrt nicht atomar gegen einen gleichzeitigen Start. |
+| O-48 | Geraetetest | Festgelegt 2026-12-12 (#89, #92), vom Product Owner bestaetigt 2026-12-12: Nur Statusabfrage ueber `POST /api/tasmota/test`, kein Testschalten; Probeschalten ueber den Zonenstart im Dashboard. |
+| O-49 | Berechtigung | Festgelegt 2026-12-12 (#89, #92), vom Product Owner bestaetigt 2026-12-12: Steuerung anlegen, bearbeiten und Geraetetest nur fuer `irrigation-admins`; `irrigation-users` sehen die Zuordnung im Dashboard nur lesend, der Viewer antwortet ihnen auf die neuen Routen mit `403`. |
 ### 11.8 Docker-Auslieferung fuer AMD64 und ARM64
 
 Fuer die neue GUI wird ein veroeffentlichtes Docker-Image fuer
