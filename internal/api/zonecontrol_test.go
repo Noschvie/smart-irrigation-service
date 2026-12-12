@@ -5,13 +5,126 @@
 package api
 
 import (
+	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/Noschvie/smart-irrigation-service/internal/actuator"
 	"github.com/Noschvie/smart-irrigation-service/internal/actuator/actuatortest"
+	"github.com/Noschvie/smart-irrigation-service/internal/control"
 )
+
+func TestLegacyMQTTZone(t *testing.T) {
+	act := actuatortest.New()
+	e := newEnvWith(t, act)
+	id := e.createLoxoneZone("VI_legacy")
+	raw, err := sql.Open("sqlite", e.dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer raw.Close()
+	if _, err := raw.Exec(`UPDATE zones SET control_method = 'mqtt', mqtt_control_topic = 'old/topic', mqtt_payload_format = 'json', mqtt_retain = 1 WHERE id = ?`, id); err != nil {
+		t.Fatal(err)
+	}
+	path := fmt.Sprintf("/api/zones/%d", id)
+	o := expect(t, e.do("POST", path+"/start", nil), 400).object(t)
+	if o["error"] != "Steuerungsart mqtt wird nicht mehr unterstützt" || len(act.Calls()) != 0 {
+		t.Fatalf("legacy start: %v, commands: %v", o, act.Calls())
+	}
+	runID, err := e.opts.Control.StartRun(control.RunSpec{
+		Kind: control.KindSequence, Steps: []control.Step{{ZoneID: id, Duration: time.Minute}},
+		Start: control.Trigger{Type: "sequence", Source: "test"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	st, err := e.opts.Control.Wait(t.Context(), runID)
+	if err != nil || st.Steps[0].State != control.StepSkipped || st.Steps[0].Error != control.ErrLegacyMQTT.Error() {
+		t.Fatalf("run: %+v, %v", st, err)
+	}
+	history, err := e.db.History(t.Context(), 10, "")
+	if err != nil || len(history) != 1 {
+		t.Fatalf("history: %v, %v", history, err)
+	}
+	if action, _ := history[0].Get("action"); action != "skipped" {
+		t.Fatalf("history action: %v", action)
+	}
+	if source, _ := history[0].Get("trigger_source"); !strings.Contains(fmt.Sprint(source), control.ErrLegacyMQTT.Error()) {
+		t.Fatalf("history reason: %v", source)
+	}
+	other := e.createLoxoneZone("VI_next")
+	for _, kind := range []control.Kind{control.KindSequence, control.KindSchedule} {
+		runID, err := e.opts.Control.StartRun(control.RunSpec{
+			Kind: kind, Steps: []control.Step{{ZoneID: id, Duration: time.Minute}, {ZoneID: other, Duration: time.Millisecond}},
+			Start: control.Trigger{Type: string(kind), Source: "test"},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		st, err := e.opts.Control.Wait(t.Context(), runID)
+		if err != nil || st.Steps[0].State != control.StepSkipped || st.Steps[1].State != control.StepDone {
+			t.Fatalf("%s run: %+v, %v", kind, st, err)
+		}
+	}
+	runID, err = e.opts.Control.StartRun(control.RunSpec{
+		Kind: control.KindSchedule, Steps: []control.Step{{ZoneID: id, Skip: "Saisonfaktor zu niedrig"}},
+		Start: control.Trigger{Type: "schedule", Source: "seasonal"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.opts.Control.Wait(t.Context(), runID); err != nil {
+		t.Fatal(err)
+	}
+	var skipped int
+	if err := raw.QueryRow(`SELECT COUNT(*) FROM history WHERE zone_id = ? AND action = 'skipped'`, id).Scan(&skipped); err != nil || skipped != 4 {
+		t.Fatalf("skipped history count %d: %v", skipped, err)
+	}
+	expect(t, e.do("PUT", path+"/control", map[string]any{
+		"control_method": "loxone", "loxone_output": "VI_new",
+		"mqtt_control_topic": 123, "mqtt_payload_format": map[string]any{}, "mqtt_retain": false,
+	}), 200)
+	if e.zoneField(id, "mqtt_control_topic") != "old/topic" || e.zoneField(id, "mqtt_payload_format") != "json" || e.zoneField(id, "mqtt_retain") != 1.0 {
+		t.Fatal("legacy MQTT fields were changed")
+	}
+	expect(t, e.do("POST", path+"/start", nil), 200)
+}
+
+func TestZoneCreateIgnoresLegacyMQTTFields(t *testing.T) {
+	e := newEnvWith(t, actuatortest.New())
+	o := expect(t, e.do("POST", "/api/zones", map[string]any{
+		"name": "new", "control_method": "loxone", "loxone_output": "VI",
+		"mqtt_control_topic": []any{"ignored"}, "mqtt_payload_format": map[string]any{}, "mqtt_retain": true,
+	}), 200).object(t)
+	z := expect(t, e.do("GET", fmt.Sprintf("/api/zones/%v", o["id"]), nil), 200).object(t)
+	if z["mqtt_control_topic"] != nil || z["mqtt_payload_format"] != "text" || z["mqtt_retain"] != 0.0 {
+		t.Fatalf("legacy fields changed: %v", z)
+	}
+}
+
+func TestLegacyMQTTStartDoesNotInterlockOtherZone(t *testing.T) {
+	act := actuatortest.New()
+	e := newEnvWith(t, act)
+	active := e.createLoxoneZone("VI_active")
+	legacy := e.createLoxoneZone("VI_legacy")
+	raw, err := sql.Open("sqlite", e.dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer raw.Close()
+	if _, err := raw.Exec(`UPDATE zones SET control_method = 'mqtt' WHERE id = ?`, legacy); err != nil {
+		t.Fatal(err)
+	}
+	expect(t, e.do("POST", fmt.Sprintf("/api/zones/%d/start", active), nil), 200)
+	expect(t, e.do("POST", fmt.Sprintf("/api/zones/%d/start", legacy), nil), 400)
+	calls := act.Calls()
+	if len(calls) != 1 || calls[0] != (actuatortest.Call{Zone: active, On: true}) {
+		t.Fatalf("unexpected interlock commands: %v", calls)
+	}
+}
 
 func (e *env) createLoxoneZone(out string) int64 {
 	e.t.Helper()
@@ -99,26 +212,6 @@ func TestZoneStartFailure(t *testing.T) {
 	expect(t, e.do("POST", fmt.Sprintf("/api/zones/%d/stop", id), nil), 502)
 }
 
-func TestZoneStartMQTTNotConnected(t *testing.T) {
-	mqtt := &fakeMQTT{}
-	e := newEnvWith(t, actuator.Set{"mqtt": &actuator.GenericMQTT{Pub: mqtt}})
-	o := expect(t, e.do("POST", "/api/zones", map[string]any{
-		"name": "MQTT zone", "position": 900, "control_method": "mqtt",
-		"mqtt_control_topic": "ct/valve", "mqtt_payload_format": "text",
-	}), 200).object(t)
-	id := int64(o["id"].(float64))
-	o = expect(t, e.do("POST", fmt.Sprintf("/api/zones/%d/start", id), map[string]any{"duration": 1}), 502).object(t)
-	if o["success"] != false || o["error"] == nil {
-		t.Fatalf("failed start: %v", o)
-	}
-	if e.zoneField(id, "is_active") != 0.0 || e.zoneField(id, "valve_state") != "off" {
-		t.Fatal("zone or valve state changed after an unsent MQTT command")
-	}
-	if len(mqtt.messages()) != 0 {
-		t.Fatal("unexpected MQTT message")
-	}
-}
-
 func TestZoneStartUnconfirmed(t *testing.T) {
 	act := actuatortest.New()
 	e := newEnvWith(t, act)
@@ -200,14 +293,9 @@ func TestZoneCreate(t *testing.T) {
 		z["position"] != "unbekannt" || z["is_active"] != 0.0 {
 		t.Fatalf("zone %v", z)
 	}
-	o = expect(t, e.do("POST", "/api/zones", map[string]any{
+	expect(t, e.do("POST", "/api/zones", map[string]any{
 		"name": "Hecke", "control_method": "mqtt", "mqtt_control_topic": "garden/hedge", "mqtt_payload_format": "json",
-		"mqtt_retain": true, "position": 3, "default_duration": 15,
-	}), 200).object(t)
-	z = expect(t, e.do("GET", fmt.Sprintf("/api/zones/%v", o["id"]), nil), 200).object(t)
-	if z["mqtt_payload_format"] != "json" || z["mqtt_retain"] != 1.0 || z["position"] != 3.0 || z["default_duration"] != 15.0 {
-		t.Fatalf("zone %v", z)
-	}
+	}), 400)
 }
 
 func TestZoneControlUpdateAndDelete(t *testing.T) {
@@ -215,21 +303,15 @@ func TestZoneControlUpdateAndDelete(t *testing.T) {
 	e := newEnvWith(t, act)
 	id := e.createLoxoneZone("VI_1")
 	path := fmt.Sprintf("/api/zones/%d/control", id)
-	o := expect(t, e.do("PUT", path, map[string]any{
+	expect(t, e.do("PUT", path, map[string]any{
 		"control_method": "mqtt", "mqtt_control_topic": "ct/valve", "mqtt_payload_format": "binary",
-	}), 200).object(t)
-	if o["success"] != true || o["control_method"] != "mqtt" || o["message"] != "Steuerung aktualisiert" {
-		t.Fatalf("update: %v", o)
-	}
-	if e.zoneField(id, "mqtt_control_topic") != "ct/valve" || e.zoneField(id, "loxone_output") != "VI_1" {
-		t.Fatal("control not stored")
-	}
+	}), 400)
 	// Switching to Tasmota without a topic would leave a zone that cannot
 	// be switched (BE-03).
 	expect(t, e.do("PUT", path, map[string]any{"control_method": "tasmota"}), 400)
 	expect(t, e.do("PUT", path, map[string]any{}), 400)
 	expect(t, e.do("PUT", "/api/zones/999/control", map[string]any{"loxone_output": "x"}), 404)
-	if e.zoneField(id, "control_method") != "mqtt" {
+	if e.zoneField(id, "control_method") != "loxone" {
 		t.Fatal("rejected update changed the zone")
 	}
 

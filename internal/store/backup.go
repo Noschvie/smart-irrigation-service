@@ -102,6 +102,15 @@ type ImportResult struct {
 // ValidationError before anything changes.
 func (s *Store) Import(ctx context.Context, zones, sequences, schedules []map[string]any, settings map[string]string) (ImportResult, error) {
 	res := ImportResult{Zones: len(zones), Sequences: len(sequences), Schedules: len(schedules)}
+	var legacy []string
+	for i, z := range zones {
+		if method, ok := z["control_method"].(string); ok && method == "mqtt" {
+			legacy = append(legacy, fmt.Sprintf("%v (ID %v, zones[%d])", z["name"], z["id"], i))
+		}
+	}
+	if len(legacy) > 0 {
+		return res, invalid("Steuerungsart mqtt wird nicht mehr unterstützt: %s", strings.Join(legacy, ", "))
+	}
 	zoneIDs, err := importIDs("zones", zones)
 	if err != nil {
 		return res, err

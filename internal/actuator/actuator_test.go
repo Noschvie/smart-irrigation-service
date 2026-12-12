@@ -216,45 +216,6 @@ func TestParseStat(t *testing.T) {
 	}
 }
 
-func TestGenericMQTT(t *testing.T) {
-	now := func() time.Time { return time.Date(2026, 6, 1, 6, 0, 0, 0, time.UTC) }
-	pub := &fakePub{connected: true}
-	g := &GenericMQTT{Pub: pub, Now: now}
-	for _, tt := range []struct {
-		format string
-		on     bool
-		want   string
-	}{
-		{"", true, "ON"},
-		{"text", false, "OFF"},
-		{"binary", true, "1"},
-		{"binary", false, "0"},
-		{"json", true, `{"state":"ON","zone":"Beet","timestamp":"2026-06-01T06:00:00.000Z"}`},
-	} {
-		pub.msgs = nil
-		z := Zone{Name: "Beet", MQTTTopic: "garden/valve", MQTTFormat: tt.format, MQTTRetain: true}
-		res, err := g.Switch(context.Background(), z, tt.on)
-		if err != nil || res.Feedback != NoFeedback {
-			t.Fatalf("%s: %+v, %v", tt.format, res, err)
-		}
-		want := pubMsg{"garden/valve", tt.want, 1, true}
-		if len(pub.msgs) != 1 || pub.msgs[0] != want {
-			t.Errorf("%s/%v: published %+v, want %+v", tt.format, tt.on, pub.msgs, want)
-		}
-	}
-	if _, err := g.Switch(context.Background(), Zone{}, true); !errors.Is(err, ErrNoTarget) {
-		t.Fatalf("no topic: %v", err)
-	}
-	pub.err = errors.New("no PUBACK")
-	if _, err := g.Switch(context.Background(), Zone{MQTTTopic: "x"}, true); err == nil {
-		t.Fatal("publish error: no error")
-	}
-	pub.connected = false
-	if _, err := g.Switch(context.Background(), Zone{MQTTTopic: "x"}, true); !errors.Is(err, ErrNotConnected) {
-		t.Fatalf("not connected: %v", err)
-	}
-}
-
 func TestSetUnknownMethod(t *testing.T) {
 	s := Set{}
 	if _, err := s.Switch(context.Background(), Zone{Method: "zigbee"}, true); !errors.Is(err, ErrUnknownMethod) || !NotSent(err) {

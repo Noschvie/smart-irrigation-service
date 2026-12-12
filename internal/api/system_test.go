@@ -6,6 +6,7 @@ package api
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -202,6 +203,9 @@ func TestBackupImportInvalid(t *testing.T) {
 		"duplicate id": func(m map[string]any) {
 			m["data"].(map[string]any)["zones"] = []any{map[string]any{"id": 1, "name": "x"}, map[string]any{"id": 1, "name": "y"}}
 		},
+		"legacy mqtt": func(m map[string]any) {
+			m["data"].(map[string]any)["zones"] = []any{map[string]any{"id": 1, "name": "x", "control_method": "mqtt"}}
+		},
 		"steps not an array": func(m map[string]any) {
 			m["data"].(map[string]any)["sequences"] = []any{map[string]any{"id": 1, "name": "x", "zones": "1,2"}}
 		},
@@ -220,6 +224,25 @@ func TestBackupImportInvalid(t *testing.T) {
 	// Nothing changed.
 	if n := len(expect(t, e.do("GET", "/api/zones", nil), 200).array(t)); n != 12 {
 		t.Errorf("%d zones after rejected imports", n)
+	}
+}
+
+func TestBackupImportListsAllLegacyZonesWithoutChanges(t *testing.T) {
+	e := newEnv(t)
+	backup := map[string]any{"data": map[string]any{
+		"zones": []any{
+			map[string]any{"id": 101, "name": "Beet", "control_method": "mqtt"},
+			map[string]any{"id": 102, "name": "Hecke", "control_method": "mqtt"},
+		},
+		"sequences": []any{}, "schedules": []any{},
+	}}
+	o := expect(t, e.do("POST", "/api/backup/import", backup), 400).object(t)
+	msg, ok := o["error"].(string)
+	if !ok || !strings.Contains(msg, "Beet") || !strings.Contains(msg, "101") || !strings.Contains(msg, "Hecke") || !strings.Contains(msg, "102") {
+		t.Fatalf("missing zones in error: %v", o)
+	}
+	if zones := expect(t, e.do("GET", "/api/zones", nil), 200).array(t); len(zones) != 12 {
+		t.Fatalf("import modified zones: %v", zones)
 	}
 }
 
@@ -281,6 +304,22 @@ func TestZoneControlStats(t *testing.T) {
 	}
 	if got["tasmota"] != [2]float64{12, 12} || got["loxone"] != [2]float64{1, 1} {
 		t.Errorf("stats %v", got)
+	}
+}
+
+func TestZoneControlStatsLegacyMQTTDoesNotRequireBroker(t *testing.T) {
+	e := newEnv(t)
+	raw, err := sql.Open("sqlite", e.dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer raw.Close()
+	if _, err := raw.Exec(`UPDATE zones SET control_method = 'mqtt'`); err != nil {
+		t.Fatal(err)
+	}
+	o := expect(t, e.do("GET", "/api/zones/control-stats", nil), 200).object(t)
+	if o["mqtt_required"] != false {
+		t.Fatalf("legacy MQTT must not require broker: %v", o)
 	}
 }
 

@@ -7,6 +7,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"net"
 	"net/http"
@@ -16,6 +17,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/Noschvie/smart-irrigation-service/internal/store"
 )
 
 // syncBuffer is a bytes.Buffer safe for the logger and the test.
@@ -76,6 +79,23 @@ func TestServe(t *testing.T) {
 		"IRRIGATION_TIMEZONE":    "Pacific/Auckland",
 	}
 	getenv := func(k string) string { return env[k] }
+	db, err := store.Open(context.Background(), env["IRRIGATION_DB_PATH"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := sql.Open("sqlite", env["IRRIGATION_DB_PATH"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := raw.Exec(`UPDATE zones SET control_method = 'mqtt' WHERE id IN (1, 2)`); err != nil {
+		t.Fatal(err)
+	}
+	if err := raw.Close(); err != nil {
+		t.Fatal(err)
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	ready := make(chan string, 1)
 	done := make(chan int, 1)
@@ -132,6 +152,9 @@ func TestServe(t *testing.T) {
 	joined := strings.Join(logs.Logs, "\n")
 	if !strings.Contains(joined, "INFO  backend started") || !strings.Contains(joined, "INFO  application configuration loaded from database") {
 		t.Errorf("logs %q", logs.Logs)
+	}
+	if count := strings.Count(joined, "Steuerungsart mqtt wird nicht mehr unterstützt"); count != 2 {
+		t.Errorf("got %d legacy zone warnings: %s", count, joined)
 	}
 
 	cancel()

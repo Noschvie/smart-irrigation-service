@@ -484,8 +484,12 @@ func TestWinterModeAndDailyCheck(t *testing.T) {
 	}
 
 	o = expect(t, e.do("GET", "/api/settings/control-methods", nil), 200).object(t)
-	if len(o["methods"].([]any)) != 3 || o["mqtt_enabled"] != true || o["mqtt_connected"] != false {
+	if len(o["methods"].([]any)) != 2 || o["mqtt_enabled"] != true || o["mqtt_connected"] != false {
 		t.Errorf("control methods %v", o)
+	}
+	methods := o["methods"].([]any)
+	if len(methods) == 2 && (methods[0].(map[string]any)["value"] != "loxone" || methods[1].(map[string]any)["value"] != "tasmota") {
+		t.Errorf("control methods %v", methods)
 	}
 }
 

@@ -96,17 +96,14 @@ func TestUpdateZoneControlValidatesResult(t *testing.T) {
 		t.Fatal(err)
 	}
 	var verr *ValidationError
-	if err := s.UpdateZoneControl(ctx, id, ZoneControl{Method: ptr(MethodMQTT)}); !errors.As(err, &verr) {
+	if err := s.UpdateZoneControl(ctx, id, ZoneControl{Method: ptr("mqtt")}); !errors.As(err, &verr) {
 		t.Fatalf("mqtt without topic: %v", err)
 	}
 	if err := s.UpdateZoneControl(ctx, id, ZoneControl{LoxoneOutput: ptr("")}); !errors.As(err, &verr) {
 		t.Fatalf("clearing the target of the method: %v", err)
 	}
-	if err := s.UpdateZoneControl(ctx, id, ZoneControl{Method: ptr(MethodMQTT), MQTTTopic: ptr("x/y"), MQTTRetain: ptr(true)}); err != nil {
-		t.Fatal(err)
-	}
 	z, _, _ := s.ZoneTarget(ctx, id)
-	if z.Method != MethodMQTT || z.MQTTTopic != "x/y" || !z.MQTTRetain || z.LoxoneOutput != "VI_1" {
+	if z.Method != MethodLoxone || z.LoxoneOutput != "VI_1" {
 		t.Fatalf("zone %+v", z)
 	}
 	if err := s.UpdateZoneControl(ctx, 999, ZoneControl{LoxoneOutput: ptr("x")}); !errors.Is(err, ErrNotFound) {

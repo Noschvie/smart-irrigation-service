@@ -147,6 +147,7 @@ var (
 	ErrAborted      = errors.New("Ablauf abgebrochen")
 	ErrClosed       = errors.New("Ablaufsteuerung beendet")
 	ErrInvalidRun   = errors.New("ungültiger Ablauf")
+	ErrLegacyMQTT   = errors.New("Steuerungsart mqtt wird nicht mehr unterstützt")
 	// ErrStopInProgress: a global stop is running; no run starts until it
 	// has finished.
 	ErrStopInProgress = errors.New("Globalstopp läuft, Start nicht möglich")
@@ -360,7 +361,6 @@ func ToZone(zt store.ZoneTarget) actuator.Zone {
 	return actuator.Zone{
 		ID: zt.ID, Name: zt.Name, Method: zt.Method,
 		LoxoneOutput: zt.LoxoneOutput, TasmotaTopic: zt.TasmotaTopic, TasmotaRelay: zt.TasmotaRelay,
-		MQTTTopic: zt.MQTTTopic, MQTTFormat: zt.MQTTFormat, MQTTRetain: zt.MQTTRetain,
 	}
 }
 
@@ -673,6 +673,14 @@ func (c *Controller) execute(r *run, first int, release <-chan struct{}) {
 		}
 		st := r.spec.Steps[i]
 		if st.Skip != "" {
+			ctx, cancel := c.switchCtx()
+			zt, found, err := c.o.Store.ZoneTarget(ctx, st.ZoneID)
+			if err != nil {
+				c.log.Error("lookup skipped zone", "zone", st.ZoneID, "error", err)
+			} else if found && zt.Method == "mqtt" && r.spec.Kind != KindManual {
+				c.dbErr("write skipped history", zt.ID, c.o.Store.WriteSkippedZone(ctx, zt, r.spec.Start.Type, r.spec.Start.Source, ErrLegacyMQTT.Error()))
+			}
+			cancel()
 			continue
 		}
 		if i != first {
@@ -748,6 +756,14 @@ func (c *Controller) switchOn(r *run, i int) (actuator.Result, <-chan struct{}, 
 		return actuator.Result{}, nil, err
 	}
 	z := ToZone(zt)
+	if z.Method == "mqtt" {
+		c.setStep(r, i, StepSkipped, "", ErrLegacyMQTT)
+		if r.spec.Kind != KindManual {
+			c.dbErr("write skipped history", z.ID, c.o.Store.WriteSkippedZone(ctx, zt, r.spec.Start.Type, r.spec.Start.Source, ErrLegacyMQTT.Error()))
+		}
+		c.log.Warn("zone skipped", "zone", z.ID, "name", z.Name, "reason", ErrLegacyMQTT)
+		return actuator.Result{}, nil, ErrLegacyMQTT
+	}
 
 	// Interlock: every other valve must be known to be off first (BE-02).
 	for _, other := range c.openValves(z.ID) {

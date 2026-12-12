@@ -122,7 +122,7 @@ func TestSettingsControlMethods(t *testing.T) {
 		values = append(values, m.Str(t, "value"))
 		m.Kinds(t, "label", KString, "requires_mqtt", KBool)
 	}
-	if strings.Join(values, ",") != "loxone,tasmota,mqtt" {
-		t.Errorf("methods %v, want loxone, tasmota, mqtt", values)
+	if strings.Join(values, ",") != "loxone,tasmota" {
+		t.Errorf("methods %v, want loxone, tasmota", values)
 	}
 }

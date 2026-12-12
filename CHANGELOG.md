@@ -11,6 +11,12 @@ backend) used [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- **Breaking:** Generische MQTT-Ventilsteuerung entfaellt; Zonen nutzen
+  Loxone oder Tasmota. Altzonen mit `control_method: mqtt` werden nicht
+  geschaltet und muessen umgestellt werden; Backups mit solchen Zonen werden
+  abgelehnt. Die MQTT-Verbindung fuer Tasmota, Sensoren und Status bleibt.
+
 ## [v2026.12.11] - 2026-12-11
 
 ### Changed
