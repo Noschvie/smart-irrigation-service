@@ -89,6 +89,7 @@ const baseLabels = {
 	labelMoisture: "Moisture",
 	labelNotReported: "Not reported",
 	labelValve: "Valve",
+	labelRelay: "Relay",
 	labelStopResult: "%d zones and %d sequences stopped",
 	labelStopNone: "No active zones or sequences",
 	labelStopFailed: "Stop failed",
@@ -359,6 +360,19 @@ test("an uncertain valve is marked on the zone card", async () => {
 	assert.match(list.children[0].textContent, /Lawn.*Valve unclear/);
 	assert.doesNotMatch(list.children[1].textContent, /Valve unclear/);
 	assert.equal(list.children[1].querySelector("[data-zone-action]").dataset.zoneAction, "stop");
+});
+
+test("dashboard shows control targets to all viewers", async () => {
+	const { nodes } = setup({ routes: {
+		"GET /api/zones": () => response([
+			{ id: 1, name: "Bed", control_method: "tasmota", tasmota_topic: "garden", tasmota_relay: 2 },
+			{ id: 2, name: "Lawn", control_method: "loxone", loxone_output: "IrrigationValve3" },
+		]),
+	} });
+	await settle();
+	const cards = nodes.get("[data-zone-list]").children;
+	assert.match(cards[0].textContent, /Tasmota · garden · Relay 2/);
+	assert.match(cards[1].textContent, /Loxone · IrrigationValve3/);
 });
 
 test("start feedback: accepted is not confirmed, winter lock 423 is no success", async () => {

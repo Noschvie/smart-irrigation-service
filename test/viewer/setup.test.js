@@ -44,16 +44,55 @@ test("zone names and default duration are separate saves (A12)", () => {
 	for (const value of ["0", "121", "1.5", ""]) assert.equal(model.defaultDuration(value).error, "duration", value);
 });
 
-test("new zones are Loxone zones with an output, the backend assigns the ID (A13)", () => {
-	const result = model.zoneCreatePayload({ name: "Hecke", position: "", loxoneOutput: "IrrigationValve4", defaultDuration: "10" });
+test("new zones include their selected control target (O-46)", () => {
+	const result = model.zoneCreatePayload({ name: "Hecke", position: "", method: "loxone", loxoneOutput: "IrrigationValve4", defaultDuration: "10" });
 	assert.deepEqual(result.body, {
 		name: "Hecke", position: "unbekannt", control_method: "loxone",
 		loxone_output: "IrrigationValve4", loxone_input: "", default_duration: 10,
 	});
 	assert.equal("id" in result.body, false);
-	assert.equal(model.zoneCreatePayload({ name: "Hecke", loxoneOutput: " ", defaultDuration: "10" }).error, "zone");
+	assert.equal(model.zoneCreatePayload({ name: "Hecke", method: "loxone", loxoneOutput: " ", defaultDuration: "10" }).error, "outputInvalid");
+	assert.deepEqual(model.zoneCreatePayload({ name: " Beet ", method: "tasmota", topic: " valve-1 ", relay: "2", defaultDuration: "10" }).body, {
+		name: "Beet", position: "unbekannt", control_method: "tasmota", tasmota_topic: "valve-1",
+		tasmota_relay: 2, loxone_input: "", default_duration: 10,
+	});
 	assert.equal(model.suggestedOutput([{ id: 1 }, { id: 7 }]), "IrrigationValve8");
 	assert.equal(model.suggestedOutput([]), "IrrigationValve1");
+});
+
+test("control payload validates both methods and Tasmota bounds", () => {
+	assert.deepEqual(model.controlPayload({ method: "loxone", loxoneOutput: " Valve " }).body,
+		{ control_method: "loxone", loxone_output: "Valve" });
+	for (const relay of ["1", "32"]) {
+		assert.deepEqual(model.controlPayload({ method: "tasmota", topic: "garden", relay }).body,
+			{ control_method: "tasmota", tasmota_topic: "garden", tasmota_relay: Number(relay) });
+	}
+	for (const topic of ["", " ", "a/b", "a+b", "a#b"]) {
+		assert.equal(model.controlPayload({ method: "tasmota", topic, relay: "1" }).error, "topicInvalid");
+	}
+	for (const relay of ["", "0", "33", "1.5", "-1"]) {
+		assert.equal(model.controlPayload({ method: "tasmota", topic: "garden", relay }).error, "relayInvalid");
+	}
+	assert.equal(model.controlPayload({ method: "mqtt" }).error, "controlInvalid");
+	assert.deepEqual(model.deviceTestPayload({ topic: " probe ", relay: "32" }).body, { topic: "probe", relay: 32 });
+	assert.equal(model.deviceTestPayload({ topic: "a/#", relay: "1" }).error, "topicInvalid");
+	assert.equal(model.deviceTestPayload({ topic: "probe", relay: "33" }).error, "relayInvalid");
+});
+
+test("running zones are locked for boolean and SQLite activity values (O-47)", () => {
+	for (const is_active of [true, 1, "1"]) assert.equal(model.zoneRunning({ is_active }), true);
+	for (const is_active of [false, 0, "0", null]) assert.equal(model.zoneRunning({ is_active }), false);
+});
+
+test("control save rechecks activity and never writes when active or cancelled", async () => {
+	const calls = [];
+	const send = async (id, body) => calls.push({ id, body });
+	const body = model.controlPayload({ method: "tasmota", topic: "garden", relay: "2" }).body;
+	assert.deepEqual(await model.updateControl(4, body, async () => ({ is_active: 1 }), send, () => true), { error: "stopFirst" });
+	assert.deepEqual(await model.updateControl(4, body, async () => ({ is_active: 0 }), send, () => false), { cancelled: true });
+	assert.equal(calls.length, 0);
+	assert.deepEqual(await model.updateControl(4, body, async () => ({ is_active: 0 }), send, () => true), { saved: true });
+	assert.deepEqual(calls, [{ id: 4, body }]);
 });
 
 test("seasonal factors are exactly twelve values from 0 to 1, January first (A15)", () => {

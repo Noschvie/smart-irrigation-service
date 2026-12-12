@@ -144,7 +144,7 @@ func apiPermission(method string, requestURL *url.URL) (adminOnly, allowed bool)
 		return method == http.MethodPost, method == http.MethodGet || method == http.MethodPost
 	case "/api/settings/config":
 		return true, method == http.MethodGet || method == http.MethodPost
-	case "/api/setup/test-connection", "/api/weather/test",
+	case "/api/setup/test-connection", "/api/weather/test", "/api/tasmota/test",
 		"/api/seasonal-factors/bulk", "/api/backup/export":
 		return true, method == http.MethodPost
 	case "/api/settings/daily-check":
@@ -180,6 +180,9 @@ func apiPermission(method string, requestURL *url.URL) (adminOnly, allowed bool)
 		return true, method == http.MethodPut || method == http.MethodDelete
 	}
 	if len(parts) == 5 && parts[1] == "api" && parts[2] == "zones" && validID(parts[3]) {
+		if parts[4] == "control" {
+			return method == http.MethodPut, method == http.MethodPut
+		}
 		return false, (parts[4] == "start" || parts[4] == "stop") && method == http.MethodPost
 	}
 	if len(parts) == 4 && parts[1] == "api" && parts[2] == "sequences" && validID(parts[3]) {

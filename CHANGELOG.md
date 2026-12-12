@@ -11,6 +11,11 @@ backend) used [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- Viewer: Loxone- und Tasmota-Zonen anlegen und ihre Steuerung bearbeiten;
+  Tasmota-Geraetest als reine Statusabfrage. Laufende Zonen sind im Viewer
+  gegen Bearbeitung gesperrt; Steuerungszuordnungen sind lesend sichtbar.
+
 ### Changed
 - **Breaking:** Generische MQTT-Ventilsteuerung entfaellt; Zonen nutzen
   Loxone oder Tasmota. Altzonen mit `control_method: mqtt` werden nicht
