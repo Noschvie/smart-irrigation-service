@@ -21,6 +21,7 @@ RUN go mod download
 COPY api/ ./api/
 COPY cmd/viewer/ ./cmd/viewer/
 COPY internal/viewer/ ./internal/viewer/
+COPY internal/logsplit/ ./internal/logsplit/
 ARG TARGETOS
 ARG TARGETARCH
 ARG VERSION=dev
