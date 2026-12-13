@@ -153,9 +153,10 @@ jobs:
           set -euo pipefail
           docker compose -f docker-compose.yml config -q
           docker compose -f docker-compose.yml --env-file .env.example --profile viewer config --format json > compose.json
-          jq -e '.services.smartirrigation.ports | map({(.published): .host_ip}) | add == {"8030": "192.168.1.10", "3001": "127.0.0.1"}' compose.json
-          jq -e '.services.viewer.ports == [{"mode": "ingress", "host_ip": "127.0.0.1", "target": 8080, "published": "8080", "protocol": "tcp"}]' compose.json
-          jq -e '.services.viewer.environment.IRRIGATION_BACKEND_URL == "http://smart-irrigation:3000"' compose.json
+          jq -e '.services | keys == ["smart-irrigation", "smart-irrigation-viewer"]' compose.json
+          jq -e '.services["smart-irrigation"].ports | map({(.published): .host_ip}) | add == {"8030": "192.168.1.10", "3001": "127.0.0.1"}' compose.json
+          jq -e '.services["smart-irrigation-viewer"].ports == [{"mode": "ingress", "host_ip": "127.0.0.1", "target": 8080, "published": "8080", "protocol": "tcp"}]' compose.json
+          jq -e '.services["smart-irrigation-viewer"].environment.IRRIGATION_BACKEND_URL == "http://smart-irrigation:3000"' compose.json
 
   conformance-go:
     name: Conformance (Go backend)

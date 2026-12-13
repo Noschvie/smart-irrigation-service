@@ -91,20 +91,22 @@ Der Logging-Treiber wird nicht in der `docker-compose.yml` des Repositorys
 gesetzt, weil die Adresse des Syslog-Dienstes je Installation verschieden ist.
 Er kommt in eine `docker-compose.override.yml` neben der Compose-Datei; Docker
 Compose liest sie automatisch mit ein. Die Servicenamen muessen denen der
-Compose-Datei entsprechen: `smartirrigation` (Backend) und `viewer` (Viewer,
-nur mit `--profile viewer`), nicht die Containernamen.
+Compose-Datei entsprechen: `smart-irrigation` (Backend) und
+`smart-irrigation-viewer` (Viewer, nur mit `--profile viewer`). Seit #96
+stimmen sie mit den Containernamen und den Syslog-Tags ueberein; bis dahin
+hiessen die Services `smartirrigation` und `viewer`.
 
 ```yaml
 # docker-compose.override.yml
 services:
-  smartirrigation:
+  smart-irrigation:
     logging:
       driver: syslog
       options:
         syslog-address: "udp://<host-des-phylax-syslog-service>:514"
         syslog-format: rfc5424
         tag: smart-irrigation
-  viewer:
+  smart-irrigation-viewer:
     logging:
       driver: syslog
       options:
@@ -122,7 +124,7 @@ services:
   Namen des Docker-Hosts mit, nicht den Containernamen. Backend und Viewer
   sind dadurch ueber den Tag getrennt. Ohne `tag` setzt Docker die ersten
   zwoelf Zeichen der Container-ID, die sich bei jedem Neuanlegen aendern.
-- Ein Override fuer `viewer` ohne aktives Profil `viewer` schadet nicht;
+- Ein Override fuer `smart-irrigation-viewer` ohne aktives Profil `viewer` schadet nicht;
   Compose startet den Dienst trotzdem nur mit dem Profil.
 - Nach dem Anlegen oder Aendern: `docker compose --profile viewer up -d`
   legt die Container mit dem neuen Treiber neu an; ein `restart` reicht

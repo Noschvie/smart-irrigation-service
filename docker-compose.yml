@@ -25,7 +25,7 @@
 # (stage 1 exception, web GUI spec 11.8).
 
 services:
-  smartirrigation:
+  smart-irrigation:
     container_name: smart-irrigation
     image: ghcr.io/noschvie/smart-irrigation-service:${IRRIGATION_IMAGE_TAG:-latest}
     restart: unless-stopped
@@ -60,19 +60,19 @@ services:
     # Health check built into the image (irrigationd healthcheck).
     # Logs: JSON on stdout; to the phylax-syslog-service with the syslog
     # logging driver, set in a docker-compose.override.yml for the services
-    # smartirrigation and viewer (docs/BACKEND-IMPLEMENTIERUNGSPLAN.md, 3.1).
+    # smart-irrigation and smart-irrigation-viewer (docs/BACKEND-IMPLEMENTIERUNGSPLAN.md, 3.1).
 
   # Web GUI with Keycloak sign-in; only with "--profile viewer". Use the
   # same image tag as the backend: viewer and backend with the same version
   # belong together.
-  viewer:
+  smart-irrigation-viewer:
     container_name: smart-irrigation-viewer
     image: ghcr.io/noschvie/smart-irrigation-viewer:${IRRIGATION_IMAGE_TAG:-latest}
     profiles: [viewer]
     restart: unless-stopped
     read_only: true
     depends_on:
-      smartirrigation:
+      smart-irrigation:
         condition: service_healthy
     environment:
       - TZ=Europe/Vienna
