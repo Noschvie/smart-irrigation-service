@@ -116,30 +116,34 @@
 		return "";
 	}
 
-	function valveName(value) {
-		if (typeof value !== "string" || !value) return "—";
-		return value.replace("IrrigationValve", "V");
-	}
-
 	function renderZones() {
 		const list = el("[data-zone-list]");
 		const focused = list.contains(document.activeElement)
 			? {
 				id: document.activeElement.dataset.zoneId,
-				action: document.activeElement.dataset.zoneAction,
 			}
 			: null;
 		list.replaceChildren();
 		list.setAttribute("aria-busy", String(zonesLoading));
-		if (!Array.isArray(state.zones) || state.zones.length === 0) {
+		const zones = Array.isArray(state.zones) ? state.zones : [];
+		const visible = zones.filter(ZoneVisibility.visible);
+		const hidden = zones.length - visible.length;
+		const notice = el("[data-hidden-zones]");
+		if (notice) {
+			notice.hidden = hidden === 0;
+			text("[data-hidden-zones-count]", (hidden === 1 ? labels.hiddenZone : labels.hiddenZones).replace("%d", String(hidden)));
+		}
+		if (visible.length === 0) {
 			const empty = document.createElement("p");
 			empty.className = "dashboard-empty";
-			empty.textContent = labels.noZones;
+			empty.textContent = zones.length ? labels.noValveZones : labels.noZones;
 			list.append(empty);
+			if (focused) list.focus({ preventScroll: true });
 			return;
 		}
-		for (const zone of state.zones) {
+		for (const zone of visible) {
 			const active = bool(zone.is_active);
+			const stopping = active || zone.valve_state === "uncertain";
 			const card = document.createElement("article");
 			card.className = "zone-card";
 			const heading = document.createElement("div");
@@ -149,53 +153,50 @@
 			const status = document.createElement("span");
 			status.className = `status ${active ? "status-warning" : "status-neutral"}`;
 			status.textContent = active ? labels.active : labels.inactive;
-			heading.append(title, status);
+			const badges = document.createElement("div");
+			badges.className = "zone-card-badges";
+			badges.append(status);
 			if (zone.valve_state === "uncertain") {
 				const valve = document.createElement("span");
 				valve.className = "status status-bad";
 				valve.dataset.valveUncertain = "";
 				valve.textContent = labels.valveUncertain;
-				heading.append(valve);
+				badges.append(valve);
 			}
+			heading.append(title, badges);
 
-			const details = document.createElement("dl");
+			const row = document.createElement("div");
+			row.className = "zone-card-row";
+			const details = document.createElement("div");
 			details.className = "zone-facts";
 			const addFact = (label, value) => {
-				const wrapper = document.createElement("div");
-				const dt = document.createElement("dt");
-				const dd = document.createElement("dd");
-				dt.textContent = label;
-				dd.textContent = value;
-				wrapper.append(dt, dd);
-				details.append(wrapper);
+				const fact = document.createElement("span");
+				fact.setAttribute("aria-label", `${label}: ${value}`);
+				fact.textContent = value;
+				details.append(fact);
 			};
-			const target = zone.control_method === "tasmota"
-				? `Tasmota · ${zone.tasmota_topic || "—"} · ${labels.relay} ${zone.tasmota_relay ?? 1}`
-				: zone.control_method === "loxone"
-					? `Loxone · ${zone.loxone_output || "—"}`
-					: `${zone.control_method || "—"} · ${valveName(zone.loxone_output)}`;
-			addFact(labels.valve, target);
 			addFact(labels.lastWatered, relativeWatered(zone.last_watered));
 			if (zone.moisture_status !== "disabled") addFact(labels.moisture, zone.moisture == null || zone.moisture_status === "missing" || zone.moisture_status === "invalid"
 				? labels.notReported
-				: `${format(zone.moisture, "%")}${zone.moisture_status === "stale" ? ` · ${labels.stale}` : ""}`);
+				: `💧 ${format(zone.moisture, "%")}${zone.moisture_status === "stale" ? ` · ${labels.stale}` : ""}`);
 
 			const action = document.createElement("button");
-			action.className = `button ${active ? "button-secondary" : "button-primary"}`;
+			action.className = `button ${stopping ? "button-secondary" : "button-primary"}`;
 			action.type = "button";
-			action.dataset.zoneAction = active ? "stop" : "start";
+			action.dataset.zoneAction = stopping ? "stop" : "start";
 			action.dataset.zoneId = String(zone.id);
-			action.disabled = pending.has(String(zone.id));
-			action.textContent = action.disabled
-				? (active ? labels.stopping : labels.starting)
-				: (active ? labels.stop : labels.start);
-			card.append(heading, details, action);
+			const waiting = pending.has(String(zone.id));
+			if (waiting) action.setAttribute("aria-disabled", "true");
+			action.textContent = waiting
+				? (stopping ? labels.stopping : labels.starting)
+				: (stopping ? labels.stop : labels.start);
+			row.append(details, action);
+			card.append(heading, row);
 			list.append(card);
 		}
 		if (focused) {
-			const replacement = all("[data-zone-action]", list).find(button =>
-				button.dataset.zoneId === focused.id && button.dataset.zoneAction === focused.action);
-			replacement?.focus({ preventScroll: true });
+			const replacement = all("[data-zone-action]", list).find(button => button.dataset.zoneId === focused.id);
+			(replacement || list).focus({ preventScroll: true });
 		}
 	}
 

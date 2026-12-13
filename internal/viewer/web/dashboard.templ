@@ -27,6 +27,9 @@ templ DashboardPage(meta PageMeta) {
 			data-label-active={ i18n.Text(ctx, "dashboard.active") }
 			data-label-inactive={ i18n.Text(ctx, "dashboard.inactive") }
 			data-label-no-zones={ i18n.Text(ctx, "dashboard.no_zones") }
+			data-label-no-valve-zones={ i18n.Text(ctx, "dashboard.no_valve_zones") }
+			data-label-hidden-zone={ i18n.Text(ctx, "dashboard.hidden_zone") }
+			data-label-hidden-zones={ i18n.Text(ctx, "dashboard.hidden_zones") }
 			data-label-start={ i18n.Text(ctx, "dashboard.start") }
 			data-label-stop={ i18n.Text(ctx, "dashboard.stop") }
 			data-label-starting={ i18n.Text(ctx, "dashboard.starting") }
@@ -38,8 +41,6 @@ templ DashboardPage(meta PageMeta) {
 			data-label-days-ago={ i18n.Text(ctx, "dashboard.days_ago") }
 			data-label-moisture={ i18n.Text(ctx, "dashboard.moisture") }
 			data-label-not-reported={ i18n.Text(ctx, "dashboard.not_reported") }
-			data-label-valve={ i18n.Text(ctx, "dashboard.valve") }
-			data-label-relay={ i18n.Text(ctx, "setup.tasmota_relay") }
 			data-label-stop-confirm={ i18n.Text(ctx, "dashboard.stop_confirm") }
 			data-label-stop-result={ i18n.Text(ctx, "dashboard.stop_result") }
 			data-label-stop-none={ i18n.Text(ctx, "dashboard.stop_none") }
@@ -126,9 +127,12 @@ templ DashboardPage(meta PageMeta) {
 						Attrs:   DialogTrigger("stop-all-dialog"),
 					})
 				</div>
-				<div class="zone-grid" data-zone-list aria-busy="true">
+				<div class="zone-grid" data-zone-list aria-busy="true" tabindex="-1">
 					<p class="dashboard-empty">{ i18n.Text(ctx, "dashboard.loading") }</p>
 				</div>
+				if meta.Identity.IsAdmin() {
+					<p class="field-hint" data-hidden-zones hidden><span data-hidden-zones-count></span> <a href={ appURL(ctx, "/setup#irrigation") }>{ i18n.Text(ctx, "dashboard.configure_zones") }</a></p>
+				}
 				<p class="field-hint">{ i18n.Text(ctx, "dashboard.zone_boundary") }</p>
 			</section>
 
@@ -199,6 +203,7 @@ templ DashboardPage(meta PageMeta) {
 				</div>
 			}
 		</div>
+		<script src={ assetURL(ctx, meta.AssetVersion, "/static/zone-visibility.js") } defer></script>
 		<script src={ assetURL(ctx, meta.AssetVersion, "/static/dashboard.js") } defer></script>
 	}
 }

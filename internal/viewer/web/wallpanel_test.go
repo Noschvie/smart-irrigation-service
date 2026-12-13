@@ -19,13 +19,16 @@ func TestWallPanelAccessAndLocalization(t *testing.T) {
 				for _, want := range []string{
 					`<html lang="` + lang.code + `"`,
 					`data-base="` + base + `"`,
-					base + `/static/wall-panel.css`, base + `/static/wall-panel.js`,
+					base + `/static/wall-panel.css`, base + `/static/zone-visibility.js`, base + `/static/wall-panel.js`,
 					`action="` + base + `/auth/logout"`, `value="` + identity.id.CSRFToken + `"`,
 					`id="panelData"`, `id="scheduleNote"`, `data-schedule-timezone=`, lang.weather,
 				} {
 					if res.code != http.StatusOK || !strings.Contains(res.body, want) {
 						t.Errorf("base %q lang %s: %d missing %q", base, lang.code, res.code, want)
 					}
+				}
+				if strings.Index(res.body, `/static/zone-visibility.js`) > strings.Index(res.body, `/static/wall-panel.js`) {
+					t.Error("zone visibility must load before wall panel")
 				}
 				if strings.Contains(res.body, `class="app-shell"`) {
 					t.Error("wall panel must not use the viewer shell")

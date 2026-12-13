@@ -81,7 +81,7 @@ function browser() {
     requests.push(path);
     if (deny) return { status: 401, ok: false };
     if (path.endsWith('/api/zones') && pending.length) return pending.shift();
-    if (path.endsWith('/api/zones')) return response([{ id: 1, name: '<Zone>', is_active: 0, moisture: 0 }]);
+    if (path.endsWith('/api/zones')) return response([{ id: 1, name: '<Zone>', is_active: 0, moisture: 0, control_method: 'loxone', loxone_output: 'V1' }]);
     if (path.endsWith('/api/schedules')) return response(options.schedules);
     if (path.endsWith('/api/scheduler/timezones')) {
       if (options.tzStatus !== 200) return { status: options.tzStatus, ok: false };
@@ -113,6 +113,7 @@ function browser() {
     setTimeout: () => 1, clearTimeout: () => {}
   };
   vm.runInNewContext(fs.readFileSync(require.resolve('../../internal/viewer/web/static/schedule-time'), 'utf8'), context);
+  vm.runInNewContext(fs.readFileSync(require.resolve('../../internal/viewer/web/static/zone-visibility'), 'utf8'), context);
   vm.runInNewContext(fs.readFileSync(require.resolve('../../internal/viewer/web/static/wall-panel'), 'utf8'), context);
   return {
     options, assigned, get, requests, pending, intervals, sockets, documentEvents, windowEvents, response,
@@ -169,12 +170,32 @@ test('resume replaces the connection without duplicating timers; session expiry 
 test('disabled moisture stays hidden after a queued moisture update', async () => {
   const b = browser();
   await settle();
-  b.pending.push(Promise.resolve(b.response([{ id: 1, name: 'Zone', is_active: 0, moisture: 42, moisture_status: 'disabled' }])));
+  b.pending.push(Promise.resolve(b.response([{ id: 1, name: 'Zone', is_active: 0, moisture: 42, moisture_status: 'disabled', control_method: 'loxone', loxone_output: 'V1' }])));
   b.intervals.find(i => i.delay === 30000).fn();
   await settle();
   assert.equal(b.get('zoneList').children[0].children.length, 2);
   b.sockets[0].emit('message', { data: JSON.stringify({ type: 'moisture_update', data: { zone_id: 1, moisture: 17 } }) });
   assert.equal(b.get('zoneList').children[0].children.length, 2);
+});
+
+test('filter precedes the nine-zone limit and retains running and uncertain legacy zones', async () => {
+  const b = browser();
+  await settle();
+  const zones = [
+    { id: 1, name: 'Hidden', control_method: 'mqtt', is_active: '0' },
+    { id: 2, name: 'Running', is_active: '1' },
+    { id: 3, name: 'Uncertain', valve_state: 'uncertain' },
+    ...Array.from({ length: 10 }, (_, i) => ({ id: i + 4, name: `Zone ${i}`, control_method: 'tasmota', tasmota_topic: 'garden' }))
+  ];
+  b.pending.push(Promise.resolve(b.response(zones)));
+  b.intervals.find(i => i.delay === 30000).fn();
+  await settle();
+  const rows = b.get('zoneList').children;
+  assert.equal(rows.length, 9);
+  assert.deepEqual(rows.slice(0, 3).map(row => row.children[1].textContent), ['Running', 'Uncertain', 'Zone 0']);
+  assert.match(b.get('irrStatus').textContent, /^1 active/);
+  b.sockets[0].emit('message', { data: JSON.stringify({ type: 'zone_update', data: { zone_id: 2, is_active: false } }) });
+  assert.equal(b.get('zoneList').children[0].children[1].textContent, 'Uncertain');
 });
 
 test('close code 1008 ends the session and goes to the sign-in', async () => {

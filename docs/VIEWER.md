@@ -249,6 +249,8 @@ Gestaltung nach [6.4](WEB-GUI-SPEZIFIKATION.md#64-wall-panel).
   [8.2](WEB-GUI-SPEZIFIKATION.md#82-bestehende-refresh-matrix): Uhr jede
   Sekunde, Wetter und Prognose alle 5 Minuten, Zonen und Zeitplaene alle
   30 Sekunden und nach jedem Verbindungsaufbau.
+- Das Wall-Panel verwendet denselben Zonenfilter wie das Dashboard (O-50),
+  bevor es die ersten neun sichtbaren Zonen auswaehlt.
 - Naechste Zeitplaene (O-26): Liefert das Go-Backend die Zeitzone der
   Wochenzeitplaene, rechnet das Panel Uhrzeit und Wochentage in dieser Zone
   (Sommer-/Winterzeit wie der Scheduler: fehlende Uhrzeit eine Stunde
@@ -316,14 +318,25 @@ am 2026-12-10 abgenommen; die Gesamtabnahme folgt in Schritt 11.
 ## Dashboard und Wetter
 
 Plan Schritt 6 (#55); Festlegungen O-32 bis O-35 (Spezifikation 11.7, vom
-Product Owner bestaetigt). Das Dashboard (`/`) zeigt alle gelieferten Zonen in der
-Reihenfolge des Backends mit Name, Aktivstatus, Ventilbezeichnung, letzter
-Bewaesserung (relativ), Bodenfeuchtigkeit und manuellem Start oder Stopp, dazu
+Product Owner bestaetigt). Das Dashboard (`/`) zeigt Zonen mit Ventil in der
+Reihenfolge des Backends mit Name, Aktivstatus, letzter Bewaesserung (relativ),
+Bodenfeuchtigkeit und manuellem Start oder Stopp, dazu
 den globalen Stopp mit Bestaetigungsdialog. Unter System > Services stehen
 die getrennten Statusanzeigen fuer REST, Live-Verbindung (WebSocket),
 Wetterdienst, MQTT und Wintersperre (V07). Die Statusleiste zeigt den
 WebSocket-Verbindungszustand auf allen normalen Viewer-Seiten.
 
+- **Zonenfilter und Kachel (O-50):** Ein Ventil liegt bei `loxone` mit
+  nicht leerem `loxone_output` oder `tasmota` mit nicht leerem
+  `tasmota_topic` vor; Leerraum allein zaehlt als leer. Andere Zonen werden
+  ausgeblendet, ausser sie laufen oder der Ventilzustand ist unsicher. Admins
+  sehen die Anzahl ausgeblendeter Zonen mit Link nach `BASE_PATH/setup#irrigation`;
+  ohne sichtbare Zonen erscheint ein eigener Leertext. Die Ventilzuordnung
+  steht nur in der Zonenverwaltung, die wie die Planungseditoren alle Zonen
+  behaelt. Unsichere Zonen bieten Stopp an, auch bei inaktivem Status; bei
+  ungueltigem oder fehlendem Ziel kann das Backend den Stopp ablehnen.
+  Letzte Bewaesserung und Feuchte sind in der kompakten Kachel fuer
+  Screenreader beschriftet; deaktivierte Feuchte entfaellt.
 - **Start und Stopp:** Start ist genau ein `POST /api/zones/{id}/start` mit
   `{}` (Backend-Standarddauer), Stopp ein `POST .../stop` ohne Body, jeweils
   mit CSRF-Header und ohne automatische Wiederholung. Die Rueckmeldung nennt

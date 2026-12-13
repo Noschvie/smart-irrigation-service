@@ -74,6 +74,40 @@ func TestDashboardAndRainViews(t *testing.T) {
 	}
 }
 
+func TestDashboardZoneVisibilityLabelsAndAdminLink(t *testing.T) {
+	for _, base := range basePaths {
+		for _, identity := range []fixed{{admin}, {user}} {
+			for _, lang := range []struct {
+				code, empty, hidden, link string
+			}{
+				{"de", "Keine Zone mit Ventil konfiguriert.", "%d Zonen ohne Ventil ausgeblendet.", "Zonen verwalten"},
+				{"en", "No zone with a valve configured.", "%d zones without a valve hidden.", "Manage zones"},
+			} {
+				res := get(t, newHandler(base, identity), base+"/", "Accept-Language", lang.code)
+				for _, want := range []string{
+					lang.empty, lang.hidden, `data-label-last-watered=`, `data-label-moisture=`,
+					base + `/static/zone-visibility.js`, base + `/static/dashboard.js`,
+					`data-zone-list aria-busy="true" tabindex="-1"`,
+				} {
+					if !strings.Contains(res.body, want) {
+						t.Errorf("base %q lang %s: missing %q", base, lang.code, want)
+					}
+				}
+				if strings.Index(res.body, `/static/zone-visibility.js`) > strings.Index(res.body, `/static/dashboard.js`) {
+					t.Error("zone visibility must load before dashboard")
+				}
+				if strings.Contains(res.body, `data-label-valve=`) || strings.Contains(res.body, `data-label-relay=`) {
+					t.Error("dashboard still exposes valve or relay labels")
+				}
+				link := `href="` + base + `/setup#irrigation">` + lang.link + `</a>`
+				if got := strings.Contains(res.body, link); got != identity.id.IsAdmin() {
+					t.Errorf("base %q lang %s admin %t: setup link present = %t", base, lang.code, identity.id.IsAdmin(), got)
+				}
+			}
+		}
+	}
+}
+
 func TestServicesView(t *testing.T) {
 	for _, base := range basePaths {
 		for _, identity := range []fixed{{admin}, {user}} {
