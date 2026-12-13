@@ -22,6 +22,7 @@ const (
 
 var settingKeys = []string{
 	"app.initialized",
+	"app.moisture.enabled",
 	"app.weather.provider",
 	"app.weather.api_key",
 	"app.weather.latitude",
@@ -36,6 +37,7 @@ var settingKeys = []string{
 func (c Config) Settings() map[string]string {
 	return map[string]string{
 		"app.initialized":               strconv.FormatBool(c.Initialized),
+		"app.moisture.enabled":          strconv.FormatBool(c.MoistureEnabled),
 		"app.weather.provider":          c.Weather.Provider,
 		"app.weather.api_key":           c.Weather.APIKey,
 		"app.weather.latitude":          strconv.FormatFloat(c.Weather.Location.Latitude, 'g', -1, 64),
@@ -58,6 +60,9 @@ func FromSettings(values map[string]string) (Config, error) {
 		return Config{}, fmt.Errorf("unsupported application settings version %q", version)
 	}
 	for _, key := range settingKeys {
+		if key == "app.moisture.enabled" {
+			continue
+		}
 		if _, ok := values[key]; !ok {
 			return Config{}, fmt.Errorf("missing application setting %q", key)
 		}
@@ -79,6 +84,12 @@ func FromSettings(values map[string]string) (Config, error) {
 	}
 	cfg := Default()
 	cfg.Initialized = initialized
+	if value, ok := values["app.moisture.enabled"]; ok {
+		cfg.MoistureEnabled, err = strconv.ParseBool(value)
+		if err != nil {
+			return Config{}, errors.New("app.moisture.enabled: invalid boolean")
+		}
+	}
 	if provider := values["app.weather.provider"]; provider != "" {
 		cfg.Weather.Provider = provider
 	}

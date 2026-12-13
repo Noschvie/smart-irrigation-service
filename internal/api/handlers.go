@@ -277,6 +277,7 @@ func (s *server) publicConfig(c appconfig.Config) map[string]any {
 		"baseTopic": c.MQTT.BaseTopic,
 		"connected": s.MQTT.Connected(),
 	}
+	out["moisture"] = map[string]any{"enabled": c.MoistureEnabled}
 	return out
 }
 
@@ -300,6 +301,20 @@ func (s *server) postSettingsConfig(w http.ResponseWriter, r *http.Request) {
 		failure(w, http.StatusConflict, "Loxone-Einstellungen werden über Umgebungsvariablen verwaltet; Backend nach Änderung neu starten")
 		return
 	}
+	var moisture *bool
+	if raw, present := body["moisture"]; present {
+		m, ok := raw.(map[string]any)
+		if !ok {
+			failure(w, http.StatusBadRequest, "moisture.enabled muss ein Boolean sein")
+			return
+		}
+		enabled, ok := m["enabled"].(bool)
+		if !ok {
+			failure(w, http.StatusBadRequest, "moisture.enabled muss ein Boolean sein")
+			return
+		}
+		moisture = &enabled
+	}
 	var zones []store.ZoneName
 	if list, ok := body["zones"].([]any); ok {
 		for _, e := range list {
@@ -307,7 +322,12 @@ func (s *server) postSettingsConfig(w http.ResponseWriter, r *http.Request) {
 			zones = append(zones, store.ZoneName{ID: m["id"], Name: m["name"]})
 		}
 	}
+	moistureChanged := false
 	update := func(c *appconfig.Config) error {
+		if moisture != nil {
+			moistureChanged = c.MoistureEnabled != *moisture
+			c.MoistureEnabled = *moisture
+		}
 		if wm, ok := body["weather"].(map[string]any); ok {
 			submitted := map[string]any{}
 			for k, v := range wm {
@@ -319,7 +339,9 @@ func (s *server) postSettingsConfig(w http.ResponseWriter, r *http.Request) {
 			}
 			c.Weather = appconfig.NormalizeWeather(submitted)
 		}
-		c.Initialized = true
+		if moisture == nil || len(body) > 1 {
+			c.Initialized = true
+		}
 		return nil
 	}
 	_, err = s.Config.UpdateInTx(r.Context(), update, func(tx *store.Tx) error {
@@ -329,6 +351,9 @@ func (s *server) postSettingsConfig(w http.ResponseWriter, r *http.Request) {
 		s.Logger.Error("configuration transaction failed", "error", err)
 		failure(w, http.StatusInternalServerError, msgConfigNotSaved)
 		return
+	}
+	if moistureChanged && s.OnMoistureChanged != nil {
+		s.OnMoistureChanged()
 	}
 	s.Logger.Info("configuration saved", "zones", len(zones))
 	writeJSON(w, http.StatusOK, map[string]any{"success": true, "message": "Konfiguration gespeichert"})

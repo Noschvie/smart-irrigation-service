@@ -29,11 +29,14 @@ type dashboardWeatherConfig struct {
 }
 
 type dashboardBackendConfig struct {
-	Weather dashboardWeatherConfig `json:"weather"`
+	Weather  dashboardWeatherConfig `json:"weather"`
+	Moisture struct {
+		Enabled *bool `json:"enabled"`
+	} `json:"moisture"`
 }
 
-// dashboardWeatherConfig exposes only the rain threshold and forecast
-// horizon to GUI users. The backend's public configuration is fetched
+// dashboardWeatherConfig exposes the rain threshold, forecast horizon and
+// moisture switch to GUI users. The backend's public configuration is fetched
 // server-side because irrigation-users may not read the full setup.
 func (h *handler) dashboardWeatherConfig(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -97,9 +100,14 @@ func (h *handler) dashboardWeatherConfig(w http.ResponseWriter, r *http.Request)
 	if threshold != nil && *threshold < 0 {
 		threshold = nil
 	}
-	if err := json.NewEncoder(w).Encode(map[string]*float64{
+	moistureEnabled := true
+	if config.Moisture.Enabled != nil {
+		moistureEnabled = *config.Moisture.Enabled
+	}
+	if err := json.NewEncoder(w).Encode(map[string]any{
 		"rainThresholdMm": threshold,
 		"forecastDays":    days,
+		"moistureEnabled": moistureEnabled,
 	}); err != nil {
 		h.Logger.Error("writing dashboard weather configuration failed", "error", err)
 	}

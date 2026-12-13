@@ -72,6 +72,17 @@ func TestAutomationsReload(t *testing.T) {
 	if s1 != 1 || !slices.Equal(names, want) {
 		t.Fatalf("jobs %v, want %v", names, want)
 	}
+	enabled := false
+	a.irr.MoistureEnabled = func() bool { return enabled }
+	a.reload(ctx)
+	if slices.Contains(sched.Names(""), jobMoisture) {
+		t.Fatal("disabled moisture job is scheduled")
+	}
+	enabled = true
+	a.reload(ctx)
+	if !slices.Contains(sched.Names(""), jobMoisture) {
+		t.Fatal("enabled moisture job is missing")
+	}
 	var next map[string]time.Time
 	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(time.Millisecond) {
 		next = sched.Next()
@@ -174,6 +185,12 @@ func TestInbound(t *testing.T) {
 	if v, _ := moisture(); v != 38 {
 		t.Errorf("moisture after 150: %d", v)
 	}
+	in.moistureEnabled = func() bool { return false }
+	in.handle(ctx, mqtt.Message{Topic: "irrigation/moisture/zone/" + itoa(z), Payload: []byte("12")})
+	in.handle(ctx, mqtt.Message{Topic: "tele/device/SENSOR", Payload: []byte(`{"Moisture":12}`)})
+	if v, _ := moisture(); v != 38 {
+		t.Errorf("disabled moisture changed measurement: %d", v)
+	}
 
 	in.handle(ctx, mqtt.Message{Topic: "irrigation/command/zone/" + itoa(z), Payload: []byte("START")})
 	if _, err := act.WaitCalls(1, 5*time.Second); err != nil {
@@ -191,6 +208,38 @@ func TestInbound(t *testing.T) {
 	if len(runs) != 1 || runs[0].Steps[0].Duration != manualMinutes*time.Minute {
 		t.Errorf("runs %+v", runs)
 	}
+}
+
+func TestInboundTasmotaMoistureDisabled(t *testing.T) {
+	ctx := context.Background()
+	db := testDB(t)
+	method, topic := store.MethodTasmota, "sensor"
+	id, err := db.CreateZone(ctx, store.NewZone{Name: "Sensor", Control: store.ZoneControl{Method: &method, TasmotaTopic: &topic}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	enabled := true
+	in := &inbound{db: db, hub: ws.NewHub(nil), base: func() string { return "irrigation" },
+		now: time.Now, log: discard(), moistureEnabled: func() bool { return enabled }}
+	message := func(value string) {
+		in.handle(ctx, mqtt.Message{Topic: "tele/sensor/SENSOR", Payload: []byte(`{"Moisture":` + value + `}`)})
+	}
+	message("42")
+	enabled = false
+	message("15")
+	zones, err := db.EnabledZones(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, z := range zones {
+		if z.ID == id {
+			if z.Moisture == nil || *z.Moisture != 42 || z.MoistureUpdatedAt == nil {
+				t.Fatalf("measurement not preserved: %+v", z)
+			}
+			return
+		}
+	}
+	t.Fatal("sensor zone not found")
 }
 
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }

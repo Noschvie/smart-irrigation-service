@@ -358,8 +358,9 @@ WebSocket-Verbindungszustand auf allen normalen Viewer-Seiten.
 
 Die Regenkonfiguration liest der Viewer serverseitig aus
 `GET /api/settings/config` (Admin-Endpunkt); `BASE_PATH/dashboard/weather-config`
-gibt beiden Rollen nur `rainThresholdMm` und `forecastDays` weiter, ohne
-Provider- oder Zugangsdaten (O-11, O-32).
+gibt beiden Rollen nur `rainThresholdMm`, `forecastDays` und den globalen
+Schalter `moistureEnabled` weiter, ohne Provider- oder Zugangsdaten
+(O-11, O-32). Die Hilfe verwendet denselben Endpunkt fuer den MQTT-Hinweis.
 
 Aktualisierung (8.2, O-33): Zonen alle 30 Sekunden, nach Aktionen nach etwa
 2 Sekunden und live per WebSocket (`zone_update`, `moisture_update`); Wetter
@@ -433,6 +434,12 @@ O-42.
   MQTT-Status und Basis-Topic nur lesend (`IRRIGATION_MQTT_*`), Feuchte-Schwellen
   und Automatik je Feld, Datenexport mit Serverpfad (kein Download, kein
   Import).
+
+  Im Reiter „Sensoren“ schaltet die globale Bodenfeuchteoption
+  (standardmaessig aktiviert) Sensorfunktionen ein oder aus. Bei deaktivierter
+  Option verschwinden Bodenfeuchte und zugehoerige Einstellungen im Dashboard,
+  Wall-Panel, in der Einrichtung und aus dem MQTT-Hinweis der Hilfe.
+  Gespeicherte Messwerte und Zoneneinstellungen bleiben erhalten.
 
 Alle Schreibaufrufe laufen mit CSRF-Token ueber die Positivliste des Viewers
 (Admin-Pfade serverseitig gesperrt fuer `irrigation-users`); Fehler des

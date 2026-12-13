@@ -97,10 +97,11 @@ type MoistureStatus string
 
 // Moisture states.
 const (
-	MoistureValid   MoistureStatus = "valid"   // measured, 0..100, not older than the maximum age
-	MoistureMissing MoistureStatus = "missing" // no measurement received (also legacy values without origin)
-	MoistureStale   MoistureStatus = "stale"   // older than the maximum age
-	MoistureInvalid MoistureStatus = "invalid" // stored value outside 0..100 or NULL
+	MoistureValid    MoistureStatus = "valid"   // measured, 0..100, not older than the maximum age
+	MoistureMissing  MoistureStatus = "missing" // no measurement received (also legacy values without origin)
+	MoistureStale    MoistureStatus = "stale"   // older than the maximum age
+	MoistureInvalid  MoistureStatus = "invalid" // stored value outside 0..100 or NULL
+	MoistureDisabled MoistureStatus = "disabled"
 )
 
 // Moisture returns the state of the moisture of a zone at now. A value
@@ -195,18 +196,26 @@ func (p Plan) Watered() []ZoneResult {
 // carries a hint (E-06). The default duration is adjusted to the season;
 // a factor of 0 % waters no zone (BE-06, E-07).
 func DailyCheckZones(zones []store.AutomationZone, factor float64, now time.Time, maxAge time.Duration) Plan {
+	return dailyCheckZonesPlan(zones, factor, now, maxAge, true)
+}
+
+func dailyCheckZonesPlan(zones []store.AutomationZone, factor float64, now time.Time, maxAge time.Duration, enabled bool) Plan {
 	p := Plan{Factor: factor}
 	for _, z := range zones {
 		r := ZoneResult{ZoneID: z.ID, Name: z.Name}
-		r.Status = Moisture(z.Moisture, z.MoistureUpdatedAt, now, maxAge)
-		threshold := orDefault(z.MoistureThreshold, DefaultThreshold)
-		if r.Status == MoistureValid && *z.Moisture > threshold {
-			r.Skip = fmt.Sprintf("Feuchtigkeit %d%% über Schwellwert %d%%", *z.Moisture, threshold)
-			p.Results = append(p.Results, r)
-			continue
-		}
-		if r.Status != MoistureValid {
-			r.Hint = "Keine gültige Feuchtigkeitsmessung (" + string(r.Status) + "): Standarddauer"
+		if enabled {
+			r.Status = Moisture(z.Moisture, z.MoistureUpdatedAt, now, maxAge)
+			threshold := orDefault(z.MoistureThreshold, DefaultThreshold)
+			if r.Status == MoistureValid && *z.Moisture > threshold {
+				r.Skip = fmt.Sprintf("Feuchtigkeit %d%% über Schwellwert %d%%", *z.Moisture, threshold)
+				p.Results = append(p.Results, r)
+				continue
+			}
+			if r.Status != MoistureValid {
+				r.Hint = "Keine gültige Feuchtigkeitsmessung (" + string(r.Status) + "): Standarddauer"
+			}
+		} else {
+			r.Status = MoistureDisabled
 		}
 		base := orDefault(z.DefaultDuration, DefaultMinutes)
 		if base <= 0 {

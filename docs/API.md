@@ -10,6 +10,17 @@ http://localhost:8030/api
 
 ## Endpoints Overview
 
+### Soil moisture
+
+`GET /settings/config` returns `moisture.enabled` (default `true`).
+`POST /settings/config` accepts `{"moisture":{"enabled":false}}` without
+changing the weather or zone settings. When disabled, zone responses retain
+their moisture fields but report `moisture_status: "disabled"`, and
+`POST /mqtt/test` returns HTTP 409. Existing measurements and zone thresholds
+remain stored and can still be updated. The daily check uses seasonally
+adjusted default durations without moisture decisions; weather and winter
+restrictions remain in effect.
+
 ### Zone Management
 - `POST /zones/:id/start` - Start zone
 - `POST /zones/:id/stop` - Stop zone

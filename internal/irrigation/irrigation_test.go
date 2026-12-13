@@ -7,6 +7,7 @@ package irrigation
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"path/filepath"
 	"testing"
 	"time"
@@ -173,6 +174,29 @@ func TestDailyCheckZones(t *testing.T) {
 	}
 	if p = DailyCheckZones(zones[1:2], 0.05, now, DefaultMoistureMaxAge); len(p.Steps) != 0 {
 		t.Errorf("factor 0.05: %+v", p)
+	}
+}
+
+func TestDailyCheckWithoutMoisture(t *testing.T) {
+	zones := []store.AutomationZone{
+		zone(1, ptr[int64](80), true, ptr[int64](30), ptr[int64](60)),
+		zone(2, ptr[int64](0), false, ptr[int64](30), ptr[int64](60)),
+	}
+	p := dailyCheckZonesPlan(zones, 0.5, now, DefaultMoistureMaxAge, false)
+	if len(p.Steps) != 2 {
+		t.Fatalf("steps: %+v", p.Steps)
+	}
+	for _, result := range p.Results {
+		if result.Status != MoistureDisabled || result.Hint != "" || result.Skip != "" || result.Minutes != 5 {
+			t.Errorf("result: %+v", result)
+		}
+	}
+	if p = dailyCheckZonesPlan(zones, 0, now, DefaultMoistureMaxAge, false); len(p.Steps) != 0 {
+		t.Errorf("seasonal lock ignored: %+v", p)
+	}
+	s := &Service{MoistureEnabled: func() bool { return false }}
+	if _, _, err := s.MoistureRun(context.Background()); !errors.Is(err, ErrMoistureDisabled) {
+		t.Errorf("MoistureRun: %v", err)
 	}
 }
 

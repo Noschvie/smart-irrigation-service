@@ -84,13 +84,22 @@ func TestSubscriptions(t *testing.T) {
 	for _, s := range Subscriptions("irrigation") {
 		topics = append(topics, s.Topic)
 	}
+
 	want := []string{"stat/+/+", "tele/+/SENSOR", "irrigation/moisture/zone/+", "irrigation/command/zone/+"}
 	if len(topics) != len(want) {
 		t.Fatalf("subscriptions %v", topics)
 	}
+
 	for i := range want {
 		if topics[i] != want[i] {
 			t.Errorf("subscriptions %v, want %v", topics, want)
 		}
+	}
+}
+
+func TestSubscriptionsWithoutMoisture(t *testing.T) {
+	subs := subscriptions("garden", false)
+	if len(subs) != 2 || subs[0].Topic != "stat/+/+" || subs[1].Topic != "garden/command/zone/+" {
+		t.Fatalf("subscriptions without moisture: %+v", subs)
 	}
 }

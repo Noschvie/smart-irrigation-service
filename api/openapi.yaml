@@ -1009,6 +1009,12 @@ paths:
                     type: number
         '400':
           $ref: '#/components/responses/BadRequest'
+        '409':
+          description: Bodenfeuchte ist deaktiviert
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '503':
           description: MQTT nicht verbunden
         '500':
@@ -2087,12 +2093,12 @@ components:
           example: "2026-06-01T04:00:00Z"
         moisture_status:
           type: string
-          enum: [valid, missing, stale, invalid]
+          enum: [valid, missing, stale, invalid, disabled]
           description: |
             Nur Go-Backend (BE-05): `valid` = Messung 0..100 % nicht aelter
             als 24 Stunden, `missing` = keine Messung (auch Altbestand mit 0),
             `stale` = Messung aelter als 24 Stunden, `invalid` = gespeicherter
-            Wert ausserhalb 0..100.
+            Wert ausserhalb 0..100, `disabled` = Bodenfeuchte global deaktiviert.
         moisture_threshold:
           type: number
           nullable: true
@@ -2551,6 +2557,8 @@ components:
     Config:
       type: object
       properties:
+        moisture:
+          $ref: '#/components/schemas/MoistureConfig'
         loxone:
           type: object
           properties:
@@ -2606,6 +2614,8 @@ components:
     ConfigUpdate:
       type: object
       properties:
+        moisture:
+          $ref: '#/components/schemas/MoistureConfig'
         weather:
           type: object
           properties:
@@ -2641,6 +2651,15 @@ components:
                 type: integer
               name:
                 type: string
+
+    MoistureConfig:
+      type: object
+      required: [enabled]
+      properties:
+        enabled:
+          type: boolean
+          default: true
+          description: Globale Bodenfeuchtefunktion; bei false keine Feuchte-Automatik oder MQTT-Feuchteabos.
 
     DailyCheck:
       type: object

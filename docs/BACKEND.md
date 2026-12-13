@@ -483,6 +483,19 @@ zusaetzlich `moisture_updated_at` und `moisture_status`:
 | `missing` | keine Messung empfangen (neue Zone, Altbestand mit 0) |
 | `stale` | Messung aelter als 24 Stunden |
 | `invalid` | gespeicherter Wert ausserhalb 0..100 |
+| `disabled` | globale Bodenfeuchtefunktion ausgeschaltet |
+
+Die Fachoption `app.moisture.enabled` steht standardmaessig auf `true`,
+auch bei bestehenden Installationen und alten Backups. Sie wird ueber
+`GET/POST /api/settings/config` als `{"moisture":{"enabled":false}}`
+gelesen bzw. gesetzt. Bei `false` wird der Feuchte-Job sofort entfernt,
+die Abos `tele/+/SENSOR` und `<base>/moisture/zone/+` entfallen und
+eingehende Feuchtenachrichten werden verworfen. `POST /api/mqtt/test`
+antwortet mit 409. Der Daily-Check im Einzelzonenmodus verwendet ohne
+Feuchtepruefung und ohne E-06-Hinweis die saisonal angepasste Standarddauer;
+Wetter- und Wintersperre gelten weiterhin. Messungen und Zoneneinstellungen
+bleiben gespeichert und beschreibbar; Export und Import erhalten sie.
+Wiedereinschalten aktiviert Job und Abos erneut.
 
 `moisture` bleibt fuer alte Clients unveraendert. Schwell- und Optimalwert
 werden ohne Truthiness-Fallback gelesen: 0 ist ein Wert, nur `NULL` nimmt

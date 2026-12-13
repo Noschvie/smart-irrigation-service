@@ -11,7 +11,9 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
+	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Noschvie/smart-irrigation-service/internal/actuator"
@@ -42,6 +44,7 @@ const (
 // schedules, the daily check, the moisture automation and the weather
 // update, all in the time zone IRRIGATION_TIMEZONE (E-08).
 type automations struct {
+	mu    sync.Mutex
 	sched *scheduler.Scheduler
 	db    *store.Store
 	irr   *irrigation.Service
@@ -54,18 +57,25 @@ type automations struct {
 func (a *automations) start(ctx context.Context) {
 	a.sched.Set(scheduler.Job{Name: jobWeather, Spec: scheduler.Every{Interval: weatherInterval, Location: a.loc},
 		Run: func(ctx context.Context, _ time.Time) { a.wx.Fetch(ctx) }})
-	a.sched.Set(scheduler.Job{Name: jobMoisture, Spec: scheduler.Every{Interval: moistureInterval, Location: a.loc},
-		Run: func(ctx context.Context, _ time.Time) {
-			if _, _, err := a.irr.MoistureRun(ctx); err != nil && !errors.Is(err, irrigation.ErrNothingToWater) {
-				a.log.Info("moisture automation not started", "reason", err)
-			}
-		}})
 	a.reload(ctx)
 }
 
 // reload registers the enabled schedules and the daily check again; the
 // API calls it after every change.
 func (a *automations) reload(ctx context.Context) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	enabled := a.irr.MoistureEnabled == nil || a.irr.MoistureEnabled()
+	if enabled && !slices.Contains(a.sched.Names(jobMoisture), jobMoisture) {
+		a.sched.Set(scheduler.Job{Name: jobMoisture, Spec: scheduler.Every{Interval: moistureInterval, Location: a.loc},
+			Run: func(ctx context.Context, _ time.Time) {
+				if _, _, err := a.irr.MoistureRun(ctx); err != nil && !errors.Is(err, irrigation.ErrNothingToWater) {
+					a.log.Info("moisture automation not started", "reason", err)
+				}
+			}})
+	} else if !enabled {
+		a.sched.Remove(jobMoisture)
+	}
 	schedules, err := a.db.EnabledSchedules(ctx)
 	if err != nil {
 		a.log.Error("schedules not loaded", "error", err)
@@ -189,13 +199,14 @@ const manualMinutes = 10
 // inbound handles the received MQTT messages: Tasmota state, moisture
 // values, Tasmota sensors and zone commands.
 type inbound struct {
-	db       *store.Store
-	ctl      *control.Controller
-	feedback *actuator.FeedbackHub
-	hub      *ws.Hub
-	base     func() string
-	now      func() time.Time
-	log      *slog.Logger
+	db              *store.Store
+	ctl             *control.Controller
+	feedback        *actuator.FeedbackHub
+	hub             *ws.Hub
+	base            func() string
+	now             func() time.Time
+	log             *slog.Logger
+	moistureEnabled func() bool
 }
 
 func (in *inbound) handle(ctx context.Context, m mqtt.Message) {
@@ -213,11 +224,15 @@ func (in *inbound) handle(ctx context.Context, m mqtt.Message) {
 	}
 	base := in.base()
 	if id, v, ok := mqtt.ParseMoisture(base, m); ok {
-		in.moisture(ctx, id, v)
+		if in.moistureEnabled == nil || in.moistureEnabled() {
+			in.moisture(ctx, id, v)
+		}
 		return
 	}
 	if device, v, ok := mqtt.ParseSensor(m); ok {
-		in.sensor(ctx, device, v)
+		if in.moistureEnabled == nil || in.moistureEnabled() {
+			in.sensor(ctx, device, v)
+		}
 		return
 	}
 	if id, cmd, ok := mqtt.ParseCommand(base, m); ok {

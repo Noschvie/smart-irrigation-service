@@ -83,10 +83,11 @@ type MQTT struct {
 
 // Config is the application and runtime configuration.
 type Config struct {
-	Initialized bool
-	Loxone      Loxone
-	Weather     Weather
-	MQTT        MQTT
+	Initialized     bool
+	MoistureEnabled bool
+	Loxone          Loxone
+	Weather         Weather
+	MQTT            MQTT
 	// Extra keeps other top-level keys of the file (e.g. setup_complete)
 	// unchanged.
 	Extra map[string]json.RawMessage
@@ -95,8 +96,9 @@ type Config struct {
 // Default returns the configuration of a new installation.
 func Default() Config {
 	return Config{
-		Weather: NormalizeWeather(nil),
-		MQTT:    MQTT{BaseTopic: DefaultBaseTopic},
+		MoistureEnabled: true,
+		Weather:         NormalizeWeather(nil),
+		MQTT:            MQTT{BaseTopic: DefaultBaseTopic},
 	}
 }
 

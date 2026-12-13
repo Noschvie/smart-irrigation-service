@@ -223,8 +223,8 @@ if (typeof document !== "undefined") {
 				const moisture = zone.moisture == null || zone.moisture_status === "missing" || zone.moisture_status === "invalid"
 					? "—" : `💧 ${zone.moisture}%${zone.moisture_status === "stale" ? ` (${labels.stale})` : ""}`;
 				row.append(node("span", `zone-dot${zone.is_active ? " active" : ""}`, ""),
-					node("span", "zone-name", zone.name || `${labels.zone} ${zone.id}`),
-					node("span", "zone-moisture", moisture));
+					node("span", "zone-name", zone.name || `${labels.zone} ${zone.id}`));
+				if (zone.moisture_status !== "disabled") row.append(node("span", "zone-moisture", moisture));
 				return row;
 			}));
 			text("irrStatus", `${zones.filter(z => z.is_active).length} ${labels.active} · ${labels.updated} ${time(new Date())}`);
@@ -235,7 +235,7 @@ if (typeof document !== "undefined") {
 			const zone = zoneList.find(z => String(z.id) === String(data.zone_id));
 			if (!zone) return;
 			if (message.type === "zone_update" && data.is_active != null) zone.is_active = data.is_active;
-			if (message.type === "moisture_update" && data.moisture != null) {
+			if (message.type === "moisture_update" && zone.moisture_status !== "disabled" && data.moisture != null) {
 				zone.moisture = data.moisture;
 				zone.moisture_status = "valid";
 			}

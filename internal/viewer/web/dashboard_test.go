@@ -118,7 +118,7 @@ func TestDashboardWeatherConfigOnlyExposesRainSettings(t *testing.T) {
 			if res.code != http.StatusOK {
 				t.Fatalf("base %q: %d %s", base, res.code, res.body)
 			}
-			if strings.TrimSpace(res.body) != `{"forecastDays":3,"rainThresholdMm":2.5}` {
+			if strings.TrimSpace(res.body) != `{"forecastDays":3,"moistureEnabled":true,"rainThresholdMm":2.5}` {
 				t.Errorf("exposed dashboard config: %s", res.body)
 			}
 			if !strings.Contains(res.header.Get("Cache-Control"), "no-store") {
@@ -134,8 +134,9 @@ func TestDashboardWeatherConfigErrorsAndFallbacks(t *testing.T) {
 		status     int
 		want       string
 	}{
-		{"missing values", `{}`, http.StatusOK, `{"forecastDays":null,"rainThresholdMm":null}`},
-		{"legacy rain threshold", `{"weather":{"rainAmountThreshold":4}}`, http.StatusOK, `{"forecastDays":null,"rainThresholdMm":4}`},
+		{"missing values", `{}`, http.StatusOK, `{"forecastDays":null,"moistureEnabled":true,"rainThresholdMm":null}`},
+		{"legacy rain threshold", `{"weather":{"rainAmountThreshold":4}}`, http.StatusOK, `{"forecastDays":null,"moistureEnabled":true,"rainThresholdMm":4}`},
+		{"moisture disabled", `{"moisture":{"enabled":false}}`, http.StatusOK, `{"forecastDays":null,"moistureEnabled":false,"rainThresholdMm":null}`},
 		{"backend error", `failure`, http.StatusServiceUnavailable, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

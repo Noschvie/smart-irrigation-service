@@ -90,6 +90,7 @@ type Options struct {
 	// OnSchedulesChanged is called after a schedule or the daily check
 	// settings changed (scheduler reload, plan 5.6).
 	OnSchedulesChanged func()
+	OnMoistureChanged  func()
 	// Weather serves /api/weather; without it those routes are not
 	// served.
 	Weather  *weather.Service
@@ -138,6 +139,9 @@ func NewHandler(o Options) http.Handler {
 	}
 	if o.Irrigation == nil && o.Control != nil {
 		o.Irrigation = &irrigation.Service{Store: o.Store, Runner: o.Control, Location: o.Location, Now: o.Now, Logger: o.Logger}
+	}
+	if o.Irrigation != nil && o.Config != nil && o.Irrigation.MoistureEnabled == nil {
+		o.Irrigation.MoistureEnabled = func() bool { return o.Config.Get().MoistureEnabled }
 	}
 	if o.MaxRequestBytes <= 0 {
 		o.MaxRequestBytes = 10 << 20

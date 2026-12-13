@@ -176,6 +176,9 @@ func (s *server) backupImport(w http.ResponseWriter, r *http.Request) {
 			s.internalError(w, r, err, false)
 			return
 		}
+		if s.OnMoistureChanged != nil {
+			s.OnMoistureChanged()
+		}
 	}
 	if s.OnSchedulesChanged != nil {
 		s.OnSchedulesChanged()
