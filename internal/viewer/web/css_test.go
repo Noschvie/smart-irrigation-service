@@ -235,3 +235,17 @@ func TestDashboardZoneGridCanShrinkWithinPanel(t *testing.T) {
 		}
 	}
 }
+
+func TestDashboardZoneCardsAreCompact(t *testing.T) {
+	css := appCSS(t)
+	for _, want := range []string{
+		"minmax(min(100%, 14rem), 1fr)",
+		".zone-card { display: grid; min-width: 0; gap: var(--space-2); padding: var(--space-3);",
+		".zone-card-row { display: flex;",
+		".zone-facts > span + span::before",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("compact zone styles lack %q", want)
+		}
+	}
+}

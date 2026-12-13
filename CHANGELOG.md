@@ -24,6 +24,13 @@ backend) used [Semantic Versioning](https://semver.org/).
   bleiben gespeichert. Dashboard, Wall-Panel, Einrichtung und MQTT-Hilfe
   blenden die Feuchteanzeigen bei deaktivierter Option aus.
 
+### Changed
+- Viewer: Kompakte Dashboard-Zonenkacheln ohne Ventilzuordnung (O-50).
+  Dashboard und Wall-Panel blenden Zonen ohne Loxone-Ausgang bzw.
+  Tasmota-Topic aus; laufende oder unsichere Zonen bleiben sichtbar und
+  bieten Stopp an. Admins erhalten Anzahl und Link zur Zonenverwaltung. Diese und
+  die Planungseditoren zeigen weiterhin alle Zonen.
+
 ## [v2026.12.13] - 2026-12-13
 
 ### Added

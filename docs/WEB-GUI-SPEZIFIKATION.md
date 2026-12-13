@@ -179,29 +179,36 @@ freigegeben.
 
 ### 4.1 Zonenuebersicht
 
-Ist/Core: Alle gelieferten Zonen anzeigen, in der vom Backend gelieferten
-ID-Reihenfolge. Pro Zone:
+Dashboard und Wall-Panel zeigen Zonen mit Ventil in der vom Backend gelieferten
+Reihenfolge; laufende Zonen und Zonen mit unsicherem Ventilzustand bleiben auch
+ohne Ventil sichtbar (O-50). Pro Dashboard-Kachel:
 
 | Information | Datenquelle |
 |---|---|
 | Identitaet und Name | `id`, `name` |
 | Laeuft/Inaktiv | `is_active` |
-| Ventilbezeichnung | `loxone_output`; Bestand kuerzt `IrrigationValve` zu `V` |
+| Ventilzustand unsicher | `valve_state = "uncertain"` (zusaetzliches Text-Badge) |
 | Letzte Bewaesserung | `last_watered` |
 | Bodenfeuchtigkeit, falls vorhanden | `moisture` |
-| Manuelles Starten/Stoppen | Aktionsauswahl anhand des aktuellen Aktivstatus |
+| Manuelles Starten/Stoppen | Stopp bei aktivem oder unsicherem Ventilzustand, sonst Start |
 
-Leere Liste: "Keine Zonen konfiguriert". Keine Auswahl nach
+Name und Status stehen in der ersten Zeile, relative letzte Bewaesserung,
+Bodenfeuchte und Aktion in der zweiten; die Werte sind fuer Screenreader
+beschriftet. Eine Ventilzuordnung wird hier nicht angezeigt.
+Leere Liste: "Keine Zonen konfiguriert", bei ausschliesslich ausgeblendeten
+Zonen "Keine Zone mit Ventil konfiguriert". Admins sehen Anzahl und Link
+zur Zonenverwaltung. Keine Auswahl nach
 `auto_water_enabled`; manuelle Steuerung ist eine eigene Funktion.
 
 ### 4.2 Zone starten oder stoppen
 
-Inaktive Zone: `POST /api/zones/{id}/start` mit `{}`. Dadurch wird die
+Inaktive Zone ohne unsicheren Ventilzustand: `POST /api/zones/{id}/start` mit `{}`. Dadurch wird die
 Standarddauer aus dem Backend verwendet, dort mit Fallback 10 Minuten.
 Die aktuelle Dashboard-GUI besitzt **kein** Eingabefeld fuer eine abweichende
 manuelle Dauer, obwohl die API `{"duration":15}` unterstuetzt.
 
-Aktive Zone: `POST /api/zones/{id}/stop`, ohne Body.
+Aktive Zone oder Zone mit unsicherem Ventilzustand: `POST /api/zones/{id}/stop`, ohne Body.
+Bei fehlendem oder ungueltigem Ziel kann das Backend den Stopp ablehnen.
 Nach dem Aufruf wird die Zonenliste im Bestand nach etwa zwei Sekunden neu
 geladen; WebSocket-Ereignisse koennen den angezeigten Status vorher aktualisieren.
 Ein Einzelstopp bricht eine laufende Sequenz oder einen Daily-Check nicht
@@ -419,7 +426,8 @@ bei Feldwechsel per `PUT /api/zones/{id}` mit
 120 Minuten, danach Liste neu laden.
 
 Die Zonenverwaltung liegt im Reiter „Bewaesserung“ der Einstellungen.
-Zonenliste und Dashboard zeigen Steuerungsart und Ziel. Admins legen Loxone-
+Nur die Zonenverwaltung zeigt Steuerungsart und Ziel; alle Zonen bleiben dort
+und in den Editoren sichtbar. Admins legen Loxone-
 oder Tasmota-Zonen mit `POST /api/zones` an und bearbeiten das Ziel per
 `PUT /api/zones/{id}/control` im nativen Dialog (O-46 bis O-49). Loxone
 benoetigt einen Ausgang, vorgeschlagen als `IrrigationValve{hoechste ID + 1}`;
@@ -1247,7 +1255,8 @@ Layoutanforderung darf eine Aenderung der bestehenden Backend-API voraussetzen.
 | O-46 | Steuerungsarten | Festgelegt 2026-12-12 (#89, #92), vom Product Owner bestaetigt 2026-12-12: Zonen mit Loxone oder Tasmota anlegen und bearbeiten; generisches MQTT entfaellt (#88). Ersetzt O-42. MQTT-Verbindung nur ueber `IRRIGATION_MQTT_*`, Status und Basis-Topic lesend. Loxone-Ausgang vorbelegt mit `IrrigationValve{hoechste ID + 1}`; das Backend vergibt die ID. |
 | O-47 | Laufende Zone | Festgelegt 2026-12-12 (#89, #92), vom Product Owner bestaetigt 2026-12-12: „Steuerung bearbeiten“ ist gesperrt, solange die Zone laeuft, mit Hinweis „Zone erst stoppen“; der Viewer prueft beim Oeffnen und vor dem Speichern erneut. Das Backend bleibt unveraendert und sperrt nicht atomar gegen einen gleichzeitigen Start. |
 | O-48 | Geraetetest | Festgelegt 2026-12-12 (#89, #92), vom Product Owner bestaetigt 2026-12-12: Nur Statusabfrage ueber `POST /api/tasmota/test`, kein Testschalten; Probeschalten ueber den Zonenstart im Dashboard. |
-| O-49 | Berechtigung | Festgelegt 2026-12-12 (#89, #92), vom Product Owner bestaetigt 2026-12-12: Steuerung anlegen, bearbeiten und Geraetetest nur fuer `irrigation-admins`; `irrigation-users` sehen die Zuordnung im Dashboard nur lesend, der Viewer antwortet ihnen auf die neuen Routen mit `403`. |
+| O-49 | Berechtigung | Festgelegt 2026-12-12 (#89, #92), vom Product Owner bestaetigt 2026-12-12, Dashboard-Anzeige durch O-50 ersetzt: Steuerung anlegen, bearbeiten und Geraetetest nur fuer `irrigation-admins`; `irrigation-users` sehen die Zuordnung nicht im Dashboard, der Viewer antwortet ihnen auf die neuen Routen mit `403`. |
+| O-50 | Kompakte Zonenuebersicht | Festgelegt und vom Product Owner bestaetigt 2026-12-13 (K1–K8): Viewer-seitiger Filter ohne Backend-Vertragsaenderung fuer Dashboard und Wall-Panel: `loxone` mit nicht leerem `loxone_output` oder `tasmota` mit nicht leerem `tasmota_topic` (Leerraum allein ist leer). Alle anderen Zonen werden ausgeblendet, ausser sie laufen oder ihr Ventilzustand ist unsicher. Nur Admins sehen die Anzahl ausgeblendeter Zonen und einen Link zur Zonenverwaltung; sind alle Zonen ausgeblendet, erscheint ein eigener Leertext. Die Ventilzuordnung steht ausschliesslich in der Zonenverwaltung, nicht im Dashboard oder Tooltip. Die kompakte Kachel behaelt Textstatus, Unsicherheitswarnung und Bedienung; bei deaktivierter Bodenfeuchte entfaellt deren Wert ohne Luecke. Zonenverwaltung sowie Sequenz- und Zeitplaneditor bleiben ungefiltert. |
 ### 11.8 Docker-Auslieferung fuer AMD64 und ARM64
 
 Fuer die neue GUI wird ein veroeffentlichtes Docker-Image fuer

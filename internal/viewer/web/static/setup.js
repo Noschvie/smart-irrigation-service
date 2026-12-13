@@ -63,6 +63,10 @@ const SetupModel = (() => {
 		return zone.is_active === true || zone.is_active === 1 || zone.is_active === "1";
 	}
 
+	function tabFromHash(tabs, hash) {
+		return tabs.find(tab => `#${tab.dataset.setupTab}` === hash);
+	}
+
 	async function updateControl(id, body, readZone, send, isOpen) {
 		const zone = await readZone(id);
 		if (!isOpen()) return { cancelled: true };
@@ -161,7 +165,7 @@ const SetupModel = (() => {
 	}
 
 	return {
-		weatherPayload, zoneNamesPayload, defaultDuration, zoneCreatePayload, controlPayload, deviceTestPayload, zoneRunning, updateControl, backendMessageKey, suggestedOutput,
+		weatherPayload, zoneNamesPayload, defaultDuration, zoneCreatePayload, controlPayload, deviceTestPayload, zoneRunning, tabFromHash, updateControl, backendMessageKey, suggestedOutput,
 		seasonalPayload, seasonalPercent, dailyCheckPayload, moisturePayload,
 	};
 })();
@@ -209,6 +213,8 @@ if (typeof document !== "undefined") (() => {
 			selectTab(tabs[next], true);
 		});
 	}
+	const linkedTab = SetupModel.tabFromHash(tabs, window.location.hash);
+	if (linkedTab) selectTab(linkedTab);
 	const confirmDialog = $("#setup-confirm-dialog");
 	const controlDialog = $("#setup-control-dialog");
 	const controlForm = $("[data-control-form]");

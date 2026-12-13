@@ -17,6 +17,13 @@ const weather = {
 	thresholdMm: "2", forecastDays: "1", minimumCelsius: "5",
 };
 
+test("settings links select only an existing tab by fragment", () => {
+	const tabs = ["system", "irrigation"].map(setupTab => ({ dataset: { setupTab } }));
+	assert.equal(model.tabFromHash(tabs, "#irrigation"), tabs[1]);
+	assert.equal(model.tabFromHash(tabs, "#unknown"), undefined);
+	assert.equal(model.tabFromHash(tabs, ""), undefined);
+});
+
 test("weather payload follows 5.3 and sends no key for Open-Meteo (A10)", () => {
 	assert.deepEqual(model.weatherPayload(weather).weather, {
 		provider: "open-meteo", apiKey: "",

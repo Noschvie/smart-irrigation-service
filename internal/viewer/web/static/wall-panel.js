@@ -218,16 +218,16 @@ if (typeof document !== "undefined") {
 		}
 
 		function drawZones() {
-			el("zoneList").replaceChildren(...zones.slice(0, 9).map(zone => {
+			el("zoneList").replaceChildren(...zones.filter(ZoneVisibility.visible).slice(0, 9).map(zone => {
 				const row = node("div", "zone-item", "");
 				const moisture = zone.moisture == null || zone.moisture_status === "missing" || zone.moisture_status === "invalid"
 					? "—" : `💧 ${zone.moisture}%${zone.moisture_status === "stale" ? ` (${labels.stale})` : ""}`;
-				row.append(node("span", `zone-dot${zone.is_active ? " active" : ""}`, ""),
+				row.append(node("span", `zone-dot${ZoneVisibility.isActive(zone) ? " active" : ""}`, ""),
 					node("span", "zone-name", zone.name || `${labels.zone} ${zone.id}`));
 				if (zone.moisture_status !== "disabled") row.append(node("span", "zone-moisture", moisture));
 				return row;
 			}));
-			text("irrStatus", `${zones.filter(z => z.is_active).length} ${labels.active} · ${labels.updated} ${time(new Date())}`);
+			text("irrStatus", `${zones.filter(ZoneVisibility.isActive).length} ${labels.active} · ${labels.updated} ${time(new Date())}`);
 		}
 
 		function applyEvent(zoneList, message) {
