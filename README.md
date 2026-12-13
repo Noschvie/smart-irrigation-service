@@ -6,7 +6,7 @@ The backend is written in Go (`cmd/irrigationd`) and published as a multi-arch
 container image (`linux/amd64`, `linux/arm64`). The web interface and wall
 panel are served separately by the authenticated Go viewer. The former Node.js backend
 is available in the repository history, not built or shipped from this branch.
-See [docs/GO-BACKEND.md](docs/GO-BACKEND.md).
+See [docs/BACKEND.md](docs/BACKEND.md).
 
 ![License](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue)
 ![Go](https://img.shields.io/badge/Go-1.27-00ADD8)
@@ -58,7 +58,7 @@ only the backend API runs; the backend no longer serves a GUI. To pin a release,
 `IRRIGATION_IMAGE_TAG=2026.12.09`. Releases are date versions
 (`vYYYY.MM.DD`), see [docs/RELEASE.md](docs/RELEASE.md). Operating parameters
 are environment variables `IRRIGATION_*`, see
-[docs/GO-BACKEND.md](docs/GO-BACKEND.md).
+[docs/BACKEND.md](docs/BACKEND.md).
 
 ### 3. Initialize Database
 
@@ -377,7 +377,7 @@ backend at port 8030 serves the API only.
 
 ### Volumes
 
-`docker-compose.yml` runs the Go backend ([docs/GO-BACKEND.md](docs/GO-BACKEND.md)):
+`docker-compose.yml` runs the Go backend ([docs/BACKEND.md](docs/BACKEND.md)):
 
 - `./volumes/data` -> `/data` - SQLite database, exports in `exports/`
 - `./volumes/config` -> `/config` - temporary source for one-time migration
