@@ -276,7 +276,8 @@ jobs:
           done
           # Version and non-root user.
           test "$(docker run --rm --platform linux/amd64 "$IMAGE@$DIGEST" version)" = "$VERSION"
-          test "$(docker run --rm --platform linux/amd64 --entrypoint id "$IMAGE@$DIGEST" -u)" = 10001
+          test "$(docker run --rm --platform linux/amd64 --entrypoint id "$IMAGE@$DIGEST" -u)" = 1000
+          test "$(docker run --rm --platform linux/amd64 --entrypoint id "$IMAGE@$DIGEST" -g)" = 1000
           # The image starts with a read-only root and an empty volume and
           # answers the health check.
           docker run -d --name check --platform linux/amd64 --read-only -v release-check:/data -p 3000:3000 "$IMAGE@$DIGEST"

@@ -76,7 +76,7 @@ gespeichert.
 ## Container
 
 Das `Dockerfile` baut nach PMSS-Muster (`golang:1.27-trixie`,
-`debian:trixie-slim`, `CGO_ENABLED=0`, Benutzer 10001, `HEALTHCHECK` ueber
+`debian:trixie-slim`, `CGO_ENABLED=0`, Benutzer und Gruppe 1000 (#97), `HEALTHCHECK` ueber
 `irrigationd healthcheck`) fuer `linux/amd64` und `linux/arm64`. Das
 Root-Dateisystem kann read-only sein. Veroeffentlicht wird es als
 `ghcr.io/noschvie/smart-irrigation-service` (`edge` aus `development`,

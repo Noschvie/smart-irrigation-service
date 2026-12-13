@@ -32,7 +32,9 @@ FROM gcr.io/distroless/static-debian13:nonroot
 ARG VERSION=dev
 LABEL org.opencontainers.image.version="${VERSION}"
 COPY --from=build /out/viewer /usr/local/bin/viewer
-USER nonroot:nonroot
+# UID/GID 1000 like the backend (#97); the viewer writes no files, so no
+# passwd entry is needed.
+USER 1000:1000
 ENV IRRIGATION_VIEWER_LISTEN_ADDR=:8080
 EXPOSE 8080
 # The binary queries its own /healthz (no shell or wget in the image).

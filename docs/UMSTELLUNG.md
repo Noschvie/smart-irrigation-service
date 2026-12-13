@@ -45,11 +45,12 @@ Es gibt keine Datenmigration und keine Kopie: Was das Go-Backend schreibt,
 findet ein Rueckfall auf das Node-Backend vor, und umgekehrt.
 
 **Besitzer.** Das Node-Image laeuft als `root`, das Go-Image als Benutzer
-10001. Vor jedem Start des Go-Backends, nachdem das Node-Backend auf den
-Verzeichnissen lief, gehoeren sie deshalb diesem Benutzer:
+und Gruppe 1000 (seit #97, vorher 10001; in Compose ueber `USER_ID` und
+`GROUP_ID` einstellbar). Vor jedem Start des Go-Backends, nachdem das
+Node-Backend auf den Verzeichnissen lief, gehoeren sie deshalb diesem Benutzer:
 
 ```sh
-sudo chown -R 10001:10001 volumes/data volumes/config
+sudo chown -R 1000:1000 volumes/data volumes/config   # USER_ID:GROUP_ID
 ```
 
 Ohne diesen Schritt startet das Go-Backend nicht ("attempt to write a
@@ -127,7 +128,7 @@ Vorbereiten auf dem Docker-Host (Repository ausgecheckt):
 # Kopie ueber die SQLite-Backup-Schnittstelle, auch bei laufendem Node-Backend
 python3 tools/prepare-probe.py --db volumes/data/irrigation.db \
   --config volumes/config/config.json --out /srv/irrigation-probe --bridge
-sudo chown -R 10001:10001 /srv/irrigation-probe/data /srv/irrigation-probe/config
+sudo chown -R 1000:1000 /srv/irrigation-probe/data /srv/irrigation-probe/config
 
 PROBE_DIR=/srv/irrigation-probe IRRIGATION_IMAGE_TAG=YYYY.MM.DD \
   docker compose -f deploy/probe/compose.yaml up -d --build
@@ -167,7 +168,7 @@ starten (Dienst `node`, Profil `node`), kontrollieren, dann zurueck zu Go:
 P="docker compose -f deploy/probe/compose.yaml"
 $P stop irrigationd && $P --profile node up -d node        # Rueckfall
 $P --profile node stop node
-sudo chown -R 10001:10001 /srv/irrigation-probe/data /srv/irrigation-probe/config
+sudo chown -R 1000:1000 /srv/irrigation-probe/data /srv/irrigation-probe/config
 $P up -d irrigationd                                       # wieder Go
 ```
 

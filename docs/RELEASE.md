@@ -44,7 +44,7 @@ den Betrieb gedacht; `edge` und ein Release `vYYYY.MM.DD` zeigen den jeweiligen
 Stand der Portierung.
 
 Geprueft wird jedes gepushte Image: beide Architekturen im Manifest, Version,
-Benutzer-ID 10001 und ein Start mit read-only Root-Dateisystem und leerem
+Benutzer- und Gruppen-ID 1000 und ein Start mit read-only Root-Dateisystem und leerem
 Volume, nach dem `GET /api/health` antwortet.
 
 Das Viewer-Image wird nach dem Push auf beiden Plattformen (arm64 emuliert)
