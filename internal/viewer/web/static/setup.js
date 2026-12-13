@@ -191,7 +191,7 @@ if (typeof document !== "undefined") (() => {
 	const dailySaveButton = $("[data-daily-save]");
 	const tabs = [...root.querySelectorAll("[data-setup-tab]")];
 	const panels = [...root.querySelectorAll("[data-setup-panel]")];
-	function selectTab(tab, focus = false) {
+	function selectTab(tab, focus = false, updateURL = true) {
 		for (const item of tabs) {
 			const selected = item === tab;
 			item.setAttribute("aria-selected", String(selected));
@@ -199,6 +199,7 @@ if (typeof document !== "undefined") (() => {
 		}
 		for (const panel of panels) panel.hidden = panel.dataset.setupPanel !== tab.dataset.setupTab;
 		if (focus) tab.focus();
+		if (updateURL) window.history.replaceState(window.history.state, "", `#${tab.dataset.setupTab}`);
 	}
 	for (const [index, tab] of tabs.entries()) {
 		tab.addEventListener("click", () => selectTab(tab));
@@ -213,8 +214,15 @@ if (typeof document !== "undefined") (() => {
 			selectTab(tabs[next], true);
 		});
 	}
-	const linkedTab = SetupModel.tabFromHash(tabs, window.location.hash);
-	if (linkedTab) selectTab(linkedTab);
+	function selectLinkedTab() {
+		selectTab(SetupModel.tabFromHash(tabs, window.location.hash) || tabs[0], false, false);
+	}
+	selectLinkedTab();
+	const onHashChange = () => {
+		if (!root.isConnected) { window.removeEventListener("hashchange", onHashChange); return; }
+		selectLinkedTab();
+	};
+	window.addEventListener("hashchange", onHashChange);
 	const confirmDialog = $("#setup-confirm-dialog");
 	const controlDialog = $("#setup-control-dialog");
 	const controlForm = $("[data-control-form]");
@@ -418,6 +426,7 @@ if (typeof document !== "undefined") (() => {
 					? `Loxone · ${zone.loxone_output || "—"}`
 					: `${zone.control_method || "—"}`;
 			row.append(el("p", targetText));
+			if (!ZoneVisibility.hasValve(zone)) row.append(el("p", t("noValve"), "field-hint"));
 			const name = inputField(row, `zone-name-${id}`, t("zoneName"), "text", unsaved.get(id) ?? zone.name ?? "", { maxlength: "120", required: "" });
 			name.dataset.zoneName = id;
 			const duration = inputField(row, `zone-duration-${id}`, t("defaultDuration"), "number", zone.default_duration ?? 10, { min: "1", max: "120", step: "1" });
@@ -477,7 +486,7 @@ if (typeof document !== "undefined") (() => {
 	async function refreshControlLocks() {
 		if (!root.isConnected) { window.clearInterval(lockTimer); return; }
 		if (document.hidden) return;
-		if ($('[data-setup-panel="irrigation"]')?.hidden && !controlDialog.open) return;
+		if ($('[data-setup-panel="zones"]')?.hidden && !controlDialog.open) return;
 		try {
 			const zones = await readZones();
 			for (const button of root.querySelectorAll("[data-control-edit]")) {

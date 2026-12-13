@@ -99,7 +99,7 @@ func TestDashboardZoneVisibilityLabelsAndAdminLink(t *testing.T) {
 				if strings.Contains(res.body, `data-label-valve=`) || strings.Contains(res.body, `data-label-relay=`) {
 					t.Error("dashboard still exposes valve or relay labels")
 				}
-				link := `href="` + base + `/setup#irrigation">` + lang.link + `</a>`
+				link := `href="` + base + `/setup#zones" hx-boost="false">` + lang.link + `</a>`
 				if got := strings.Contains(res.body, link); got != identity.id.IsAdmin() {
 					t.Errorf("base %q lang %s admin %t: setup link present = %t", base, lang.code, identity.id.IsAdmin(), got)
 				}

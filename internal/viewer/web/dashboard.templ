@@ -131,7 +131,7 @@ templ DashboardPage(meta PageMeta) {
 					<p class="dashboard-empty">{ i18n.Text(ctx, "dashboard.loading") }</p>
 				</div>
 				if meta.Identity.IsAdmin() {
-					<p class="field-hint" data-hidden-zones hidden><span data-hidden-zones-count></span> <a href={ appURL(ctx, "/setup#irrigation") }>{ i18n.Text(ctx, "dashboard.configure_zones") }</a></p>
+					<p class="field-hint" data-hidden-zones hidden><span data-hidden-zones-count></span> <a href={ appURL(ctx, "/setup#zones") } hx-boost="false">{ i18n.Text(ctx, "dashboard.configure_zones") }</a></p>
 				}
 				<p class="field-hint">{ i18n.Text(ctx, "dashboard.zone_boundary") }</p>
 			</section>

@@ -10,6 +10,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const vm = require("node:vm");
 const model = require("../../internal/viewer/web/static/setup.js");
 
 const weather = {
@@ -18,10 +19,125 @@ const weather = {
 };
 
 test("settings links select only an existing tab by fragment", () => {
-	const tabs = ["system", "irrigation"].map(setupTab => ({ dataset: { setupTab } }));
-	assert.equal(model.tabFromHash(tabs, "#irrigation"), tabs[1]);
+	const tabs = ["system", "zones", "weather", "sensors", "irrigation", "maintenance"].map(setupTab => ({ dataset: { setupTab } }));
+	assert.equal(model.tabFromHash(tabs, "#zones"), tabs[1]);
 	assert.equal(model.tabFromHash(tabs, "#unknown"), undefined);
 	assert.equal(model.tabFromHash(tabs, ""), undefined);
+});
+
+function setupPage(hash = "") {
+	const ids = ["system", "zones", "weather", "sensors", "irrigation", "maintenance"];
+	const element = () => ({
+		dataset: {}, listeners: {}, hidden: false, attributes: {},
+		addEventListener(type, fn) { this.listeners[type] = fn; },
+		setAttribute(name, value) { this.attributes[name] = value; },
+		focus() { this.focused = true; },
+		querySelector() { return null; },
+	});
+	const tabs = ids.map(id => Object.assign(element(), { dataset: { setupTab: id } }));
+	const panels = ids.map(id => Object.assign(element(), { dataset: { setupPanel: id }, hidden: id !== "system" }));
+	const controls = new Map();
+	const getControl = selector => {
+		if (!controls.has(selector)) controls.set(selector, element());
+		return controls.get(selector);
+	};
+	const root = {
+		dataset: { base: "", csrf: "", stopFirst: "Stop" }, isConnected: true,
+		querySelector(selector) {
+			if (selector === '[data-setup-panel="zones"]') return panels[1];
+			return getControl(selector);
+		},
+		querySelectorAll(selector) {
+			if (selector === "[data-setup-tab]") return tabs;
+			if (selector === "[data-setup-panel]") return panels;
+			if (selector === "[data-control-edit]") return [edit];
+			return [];
+		},
+	};
+	const edit = Object.assign(element(), { dataset: { controlEdit: "1" } });
+	const doc = { hidden: false, querySelector: () => root };
+	const listeners = {};
+	const loc = { hash, pathname: "/setup", search: "?source=test" };
+	let timer;
+	let requests = 0;
+	const win = {
+		location: loc,
+		history: { state: { existing: true }, replaceState(state, unused, value) {
+			assert.deepEqual(state, { existing: true });
+			loc.hash = value;
+		} },
+		addEventListener(type, fn) { listeners[type] = fn; },
+		removeEventListener(type) { delete listeners[type]; },
+		setInterval(fn, ms) { assert.equal(ms, 10000); timer = fn; return 1; },
+		clearInterval() {},
+	};
+	const fetch = async url => {
+		if (url !== "/api/zones") return new Promise(() => {});
+		requests++;
+		return { ok: true, status: 200, json: async () => [{ id: 1, is_active: 1 }] };
+	};
+	const source = fs.readFileSync(path.join(__dirname, "../../internal/viewer/web/static/setup.js"), "utf8");
+	vm.runInNewContext(source, { document: doc, window: win, location: loc, fetch, CSS: { escape: value => value } });
+	return { tabs, panels, controls, doc, loc, listeners, edit, tick: () => timer(), requests: () => requests };
+}
+
+test("six setup tabs support keyboard navigation, fragments and reload", () => {
+	const page = setupPage("#zones");
+	const selected = () => page.tabs.findIndex(tab => tab.attributes["aria-selected"] === "true");
+	const key = (index, key) => {
+		let prevented = false;
+		page.tabs[index].listeners.keydown({ key, preventDefault() { prevented = true; } });
+		assert.equal(prevented, true);
+	};
+	assert.equal(selected(), 1);
+	assert.equal(page.panels[1].hidden, false);
+	key(1, "ArrowLeft");
+	assert.equal(selected(), 0);
+	assert.equal(page.loc.hash, "#system");
+	key(0, "ArrowLeft");
+	assert.equal(selected(), 5);
+	assert.equal(page.tabs[5].focused, true);
+	assert.equal(page.tabs[5].tabIndex, 0);
+	key(5, "ArrowRight");
+	assert.equal(selected(), 0);
+	key(0, "End");
+	assert.equal(selected(), 5);
+	key(5, "Home");
+	assert.equal(selected(), 0);
+	page.tabs[4].listeners.click();
+	assert.equal(page.loc.hash, "#irrigation");
+	assert.equal(page.panels[4].hidden, false);
+	assert.equal(setupPage(page.loc.hash).panels[4].hidden, false);
+	page.loc.hash = "#zones";
+	page.listeners.hashchange();
+	assert.equal(selected(), 1);
+	page.loc.hash = "#unknown";
+	page.listeners.hashchange();
+	assert.equal(selected(), 0);
+	assert.equal(setupPage("#unknown").panels[0].hidden, false);
+	assert.equal(setupPage("").panels[0].hidden, false);
+});
+
+test("control locks refresh only in the visible zones tab or an open dialog", async () => {
+	const page = setupPage("#irrigation");
+	const dialog = page.controls.get("#setup-control-dialog");
+	await page.tick();
+	assert.equal(page.requests(), 0);
+	page.tabs[1].listeners.click();
+	await page.tick();
+	assert.equal(page.requests(), 1);
+	assert.equal(page.edit.disabled, true);
+	page.doc.hidden = true;
+	await page.tick();
+	assert.equal(page.requests(), 1);
+	page.doc.hidden = false;
+	page.tabs[4].listeners.click();
+	dialog.open = true;
+	await page.tick();
+	assert.equal(page.requests(), 2);
+	dialog.open = false;
+	await page.tick();
+	assert.equal(page.requests(), 2);
 });
 
 test("weather payload follows 5.3 and sends no key for Open-Meteo (A10)", () => {

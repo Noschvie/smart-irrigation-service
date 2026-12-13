@@ -25,6 +25,11 @@ backend) used [Semantic Versioning](https://semver.org/).
   blenden die Feuchteanzeigen bei deaktivierter Option aus.
 
 ### Changed
+- Viewer: Die Zonenverwaltung hat den eigenen Reiter „Zonen“ direkt nach
+  „Anlage“ (O-51). Reiter sind per URL-Fragment verlinkbar; der
+  Dashboard-Hinweis fuehrt zu `#zones`. Zonen ohne Ventilzuordnung sind in
+  der Verwaltung gekennzeichnet. Feuchteeinstellungen und
+  Bewaesserungsoptionen bleiben in ihren bisherigen Reitern.
 - Viewer: Kompakte Dashboard-Zonenkacheln ohne Ventilzuordnung (O-50).
   Dashboard und Wall-Panel blenden Zonen ohne Loxone-Ausgang bzw.
   Tasmota-Topic aus; laufende oder unsichere Zonen bleiben sichtbar und

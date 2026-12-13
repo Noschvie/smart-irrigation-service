@@ -40,6 +40,7 @@ templ SetupPage(meta PageMeta) {
 			data-host={ i18n.Text(ctx, "setup.host") }
 			data-not-configured={ i18n.Text(ctx, "setup.not_configured") }
 			data-zone-name={ i18n.Text(ctx, "setup.zone_name") }
+			data-no-valve={ i18n.Text(ctx, "setup.no_valve") }
 			data-default-duration={ i18n.Text(ctx, "setup.default_duration") }
 			data-add-zone={ i18n.Text(ctx, "setup.add_zone") }
 			data-create-zone={ i18n.Text(ctx, "setup.create_zone") }
@@ -117,6 +118,7 @@ templ SetupPage(meta PageMeta) {
 			<div class="dashboard-feedback" role="status" aria-live="polite" data-feedback hidden></div>
 			<div class="setup-tabs" role="tablist" aria-label={ i18n.Text(ctx, "setup.tabs_aria") }>
 				<button class="setup-tab" type="button" role="tab" id="setup-tab-system" aria-controls="setup-panel-system" aria-selected="true" tabindex="0" data-setup-tab="system">{ i18n.Text(ctx, "setup.tab_system") }</button>
+				<button class="setup-tab" type="button" role="tab" id="setup-tab-zones" aria-controls="setup-panel-zones" aria-selected="false" tabindex="-1" data-setup-tab="zones">{ i18n.Text(ctx, "setup.tab_zones") }</button>
 				<button class="setup-tab" type="button" role="tab" id="setup-tab-weather" aria-controls="setup-panel-weather" aria-selected="false" tabindex="-1" data-setup-tab="weather">{ i18n.Text(ctx, "setup.tab_weather") }</button>
 				<button class="setup-tab" type="button" role="tab" id="setup-tab-sensors" aria-controls="setup-panel-sensors" aria-selected="false" tabindex="-1" data-setup-tab="sensors">{ i18n.Text(ctx, "setup.tab_sensors") }</button>
 				<button class="setup-tab" type="button" role="tab" id="setup-tab-irrigation" aria-controls="setup-panel-irrigation" aria-selected="false" tabindex="-1" data-setup-tab="irrigation">{ i18n.Text(ctx, "setup.tab_irrigation") }</button>
@@ -127,6 +129,17 @@ templ SetupPage(meta PageMeta) {
 					<h2>{ i18n.Text(ctx, "setup.loxone_title") }</h2>
 					<p data-loxone-host>{ i18n.Text(ctx, "setup.loading") }</p>
 					<button class="button button-secondary" type="button" data-loxone-test>{ i18n.Text(ctx, "setup.connection_test") }</button>
+				</section>
+			</div>
+			<div class="setup-tab-panel" role="tabpanel" id="setup-panel-zones" aria-labelledby="setup-tab-zones" data-setup-panel="zones" hidden>
+				<section class="panel">
+					<div class="section-heading">
+						<div><h2>{ i18n.Text(ctx, "setup.zones_title") }</h2></div>
+						<button class="button button-primary" type="button" data-add-zone>{ i18n.Text(ctx, "setup.add_zone") }</button>
+					</div>
+					<form data-zone-create class="setup-grid" hidden></form>
+					<div data-zones aria-busy="true"><p class="dashboard-empty">{ i18n.Text(ctx, "setup.loading") }</p></div>
+					<button class="button button-primary" type="button" data-zone-names-save>{ i18n.Text(ctx, "setup.save") }</button>
 				</section>
 			</div>
 			<div class="setup-tab-panel" role="tabpanel" id="setup-panel-weather" aria-labelledby="setup-tab-weather" data-setup-panel="weather" hidden>
@@ -154,15 +167,6 @@ templ SetupPage(meta PageMeta) {
 				</section>
 			</div>
 			<div class="setup-tab-panel" role="tabpanel" id="setup-panel-irrigation" aria-labelledby="setup-tab-irrigation" data-setup-panel="irrigation" hidden>
-				<section class="panel">
-					<div class="section-heading">
-						<div><h2>{ i18n.Text(ctx, "setup.zones_title") }</h2></div>
-						<button class="button button-primary" type="button" data-add-zone>{ i18n.Text(ctx, "setup.add_zone") }</button>
-					</div>
-					<form data-zone-create class="setup-grid" hidden></form>
-					<div data-zones aria-busy="true"><p class="dashboard-empty">{ i18n.Text(ctx, "setup.loading") }</p></div>
-					<button class="button button-primary" type="button" data-zone-names-save>{ i18n.Text(ctx, "setup.save") }</button>
-				</section>
 				<section class="panel">
 					<h2>{ i18n.Text(ctx, "setup.winter") }</h2>
 					<p class="field-hint">{ i18n.Text(ctx, "setup.winter_note") }</p>
@@ -213,6 +217,7 @@ templ SetupPage(meta PageMeta) {
 			}
 		</div>
 		<script src={ assetURL(ctx, meta.AssetVersion, "/static/confirm-dialog.js") } defer></script>
+		<script src={ assetURL(ctx, meta.AssetVersion, "/static/zone-visibility.js") } defer></script>
 		<script src={ assetURL(ctx, meta.AssetVersion, "/static/setup.js") } defer></script>
 	}
 }
