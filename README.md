@@ -383,7 +383,7 @@ backend at port 8030 serves the API only.
 - `./volumes/config` -> `/config` - temporary source for one-time migration
   from an existing `config.json`; the service removes that file after import
 
-Logs go to stdout (`docker compose logs`). The migration and former fallback
+Logs go to stdout as JSON, errors to stderr (`docker compose logs` shows both). The migration and former fallback
 procedure are documented historically in [docs/UMSTELLUNG.md](docs/UMSTELLUNG.md).
 
 -----

@@ -12,6 +12,12 @@ backend) used [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Logging (#95): Backend und Viewer schreiben `slog`-Meldungen ab `ERROR` auf
+  stderr, `DEBUG`, `INFO` und `WARN` weiter auf stdout (neues Paket
+  `internal/logsplit`). Der Docker-Syslog-Treiber sendet Fehler damit als
+  `err` (3) statt `info` (6); der Filter "errors or worse" im
+  phylax-syslog-service zeigt sie. `GET /api/logs` ist unveraendert. Wer nur
+  stdout auswertet, sieht Fehler jetzt auf stderr; `docker logs` zeigt beide.
 - Viewer: Ventilsteuerung konfigurieren (#89, #92, Festlegungen O-46 bis O-49,
   vom Product Owner bestaetigt): Loxone- und Tasmota-Zonen anlegen und ihre
   Steuerung im Dialog bearbeiten (`PUT /api/zones/{id}/control`),

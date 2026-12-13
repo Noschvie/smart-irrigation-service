@@ -16,7 +16,8 @@ Administration, #57), Schritt 8 (Logs, Hilfe und API-Dokumentation, #58) und
 Schritt 9 (Wall-Panel, #52, einschliesslich iPad)**, alle vom Product Owner
 am 2026-12-10 abgenommen:
 
-- Programm `cmd/viewer` mit `version` und `healthcheck`, JSON-Log auf stdout.
+- Programm `cmd/viewer` mit `version` und `healthcheck`, JSON-Log auf stdout,
+  Meldungen ab `ERROR` auf stderr (#95).
 - Konfiguration nur ueber Umgebungsvariablen `IRRIGATION_*`; der Viewer prueft
   alle Werte beim Start und nennt jede fehlerhafte Variable im Log. Ohne
   Keycloak-Konfiguration startet er nicht (Spezifikation 11.9).
@@ -620,7 +621,9 @@ unter `BASE_PATH/wall-panel`.
 
 ### Logs an den phylax-syslog-service
 
-Der Viewer schreibt sein Log als JSON auf stdout, wie das Backend. Den
+Der Viewer schreibt sein Log als JSON auf stdout und Meldungen ab `ERROR` auf
+stderr, wie das Backend (#95); der Syslog-Treiber sendet sie als `err` (3),
+alles andere als `info` (6). Den
 Docker-Syslog-Treiber setzt eine `docker-compose.override.yml` neben der
 Compose-Datei, mit dem Servicenamen `smart-irrigation-viewer` (Backend:
 `smart-irrigation`), der zugleich Containername und Tag ist:
@@ -639,7 +642,7 @@ services:
 `syslog-address` ist die IP-Adresse oder der Hostname des Rechners mit dem
 phylax-syslog-service, kein Compose-Servicename. Vollstaendiges Beispiel fuer
 beide Dienste, die Alternative `daemon.json` und der Hinweis zur Severity
-(heute kommt alles als `info` an): [Backend-Plan 3.1](BACKEND-IMPLEMENTIERUNGSPLAN.md#31-logging-ueber-den-phylax-syslog-service).
+(nur Fehler als `err`): [Backend-Plan 3.1](BACKEND-IMPLEMENTIERUNGSPLAN.md#31-logging-ueber-den-phylax-syslog-service).
 
 ### Ungeschuetzter LAN-Zugang (Stufe 1)
 

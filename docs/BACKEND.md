@@ -31,7 +31,8 @@ Rueckfall-Anleitung und ihr Stand vor der Stilllegung sind in
 | `internal/config` | Betriebsparameter aus Umgebungsvariablen `IRRIGATION_*` (E-11) |
 | `internal/appconfig` | Fachkonfiguration (Wetter und Einrichtungsstatus) als Key/Value-Eintraege in SQLite; Loxone-/MQTT-Laufzeitwerte kommen aus `internal/config` |
 | `internal/store` | SQLite-Datenbank mit dem Schema des Node-Backends, versionierte Migrationen, Repository-Funktionen, Transaktionen (BE-08) |
-| `internal/logbuf` | `slog`-Handler: JSON auf stdout und Ringpuffer der letzten 2000 Zeilen fuer `GET /api/logs` (E-12) |
+| `internal/logbuf` | `slog`-Handler: Ringpuffer der letzten 2000 Zeilen fuer `GET /api/logs` (E-12), reicht jede Meldung an `internal/logsplit` weiter |
+| `internal/logsplit` | `slog`-Handler: JSON auf stdout, ab `ERROR` auf stderr fuer die Severity des Docker-Syslog-Treibers (#95); auch vom Viewer genutzt |
 | `internal/api` | REST-API unter `/api` mit `net/http` und `http.ServeMux` |
 | `internal/control` | Ablaufsteuerung: einziger Ort, der Ventile schaltet; Interlock, Laeufe mit Lauf-ID und eigenem `context.Context`, Einzel- und Globalstopp (BE-01, BE-02) |
 | `internal/irrigation` | Fachlogik: Bewaesserungsentscheidung nach Feuchte (BE-05, E-06), Saisonanpassung (BE-06, E-07), Planung von Sequenzen, Daily-Check und Feuchte-Automatik; startet Sequenzen ueber den Ablaufsteuerer |
@@ -106,10 +107,11 @@ keine Konfigurationsdatei.
 `TZ` bestimmt die Ortszeit der SQLite-Funktion `datetime('now','localtime')`
 (etwa `updated_at` der Saisonfaktoren) wie beim Node-Backend.
 
-Logs gehen als JSON auf stdout und von dort ueber den Docker-Logging-Treiber an
-den phylax-syslog-service (Plan 3.1, dort das Beispiel fuer
-`docker-compose.override.yml` mit dem Servicenamen `smart-irrigation`). Weil
-alles auf stdout geht, kommt jede Meldung dort als `info` an.
+Logs gehen als JSON auf stdout, Meldungen ab `ERROR` auf stderr (#95), und von
+dort ueber den Docker-Logging-Treiber an den phylax-syslog-service (Plan 3.1,
+dort das Beispiel fuer `docker-compose.override.yml` mit dem Servicenamen
+`smart-irrigation`). Dort kommen Fehler als `err` (3) an, alles andere,
+auch Warnungen, als `info` (6).
 
 ## Persistenz
 

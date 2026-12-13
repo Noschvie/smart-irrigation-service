@@ -99,14 +99,14 @@ func TestServe(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	ready := make(chan string, 1)
 	done := make(chan int, 1)
-	var out syncBuffer
-	go func() { done <- serve(ctx, getenv, &out, ready) }()
+	var out, errOut syncBuffer
+	go func() { done <- serve(ctx, getenv, &out, &errOut, ready) }()
 
 	var addr string
 	select {
 	case addr = <-ready:
 	case code := <-done:
-		t.Fatalf("serve exited with %d: %s", code, out.String())
+		t.Fatalf("serve exited with %d: %s%s", code, out.String(), errOut.String())
 	case <-time.After(10 * time.Second):
 		t.Fatal("backend did not start")
 	}
@@ -178,15 +178,17 @@ func TestServe(t *testing.T) {
 }
 
 func TestServeInvalidConfig(t *testing.T) {
-	var out syncBuffer
+	var out, errOut syncBuffer
 	code := serve(context.Background(), func(k string) string {
 		if k == "IRRIGATION_TIMEZONE" {
 			return "Nowhere/Nothing"
 		}
 		return ""
-	}, &out, nil)
-	if code != 1 || !strings.Contains(out.String(), "invalid configuration") {
-		t.Errorf("exit %d: %s", code, out.String())
+	}, &out, &errOut, nil)
+	// An error goes to stderr only (#95): the Docker syslog driver sends it
+	// as err (3).
+	if code != 1 || !strings.Contains(errOut.String(), `"level":"ERROR","msg":"invalid configuration"`) || out.String() != "" {
+		t.Errorf("exit %d: stdout %q stderr %q", code, out.String(), errOut.String())
 	}
 }
 

@@ -37,6 +37,7 @@ import (
 	"github.com/Noschvie/smart-irrigation-service/internal/control"
 	"github.com/Noschvie/smart-irrigation-service/internal/irrigation"
 	"github.com/Noschvie/smart-irrigation-service/internal/logbuf"
+	"github.com/Noschvie/smart-irrigation-service/internal/logsplit"
 	"github.com/Noschvie/smart-irrigation-service/internal/mqtt"
 	"github.com/Noschvie/smart-irrigation-service/internal/scheduler"
 	"github.com/Noschvie/smart-irrigation-service/internal/store"
@@ -79,7 +80,7 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 	case "":
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
-		return serve(ctx, getenv, stdout, nil)
+		return serve(ctx, getenv, stdout, stderr, nil)
 	default:
 		fmt.Fprintf(stderr, "unknown command %q (healthcheck, version)\n", cmd)
 		return 2
@@ -87,17 +88,18 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 }
 
 // serve runs the backend until ctx is cancelled and then shuts down
-// gracefully. Logs go to stdout as JSON and into the ring buffer of
-// GET /api/logs. ready, if not nil, receives the listen address.
-func serve(ctx context.Context, getenv func(string) string, stdout io.Writer, ready chan<- string) int {
+// gracefully. Logs go as JSON to stdout, from ERROR on to stderr (#95), and
+// into the ring buffer of GET /api/logs. ready, if not nil, receives the
+// listen address.
+func serve(ctx context.Context, getenv func(string) string, stdout, stderr io.Writer, ready chan<- string) int {
 	cfg, err := config.Load(getenv)
 	if err != nil {
-		slog.New(slog.NewJSONHandler(stdout, nil)).Error("invalid configuration", "error", err)
+		slog.New(logsplit.NewJSONHandler(stdout, stderr, nil)).Error("invalid configuration", "error", err)
 		return 1
 	}
 	ring := logbuf.NewRing(logbuf.DefaultLines)
 	logger := slog.New(logbuf.NewHandler(
-		slog.NewJSONHandler(stdout, &slog.HandlerOptions{Level: cfg.LogLevel}), ring, cfg.Timezone))
+		logsplit.NewJSONHandler(stdout, stderr, &slog.HandlerOptions{Level: cfg.LogLevel}), ring, cfg.Timezone))
 
 	db, err := store.Open(ctx, cfg.DBPath)
 	if err != nil {
