@@ -105,20 +105,20 @@ test("control save rechecks activity and never writes when active or cancelled",
 });
 
 test("backend control and device test errors map to translated messages", () => {
-	const expected = {
-		"MQTT nicht verbunden": "mqttUnavailable",
-		"Timeout - Keine Antwort": "deviceTimeout",
-		"Topic erforderlich": "topicInvalid",
-		"tasmota_topic fehlt für Steuerungsart tasmota": "topicInvalid",
-		"tasmota_topic darf weder / noch + oder # enthalten": "topicInvalid",
-		"tasmota_relay muss zwischen 1 und 32 liegen": "relayInvalid",
-		"relay muss eine positive Zahl sein": "relayInvalid",
-		"loxone_output fehlt für Steuerungsart loxone": "outputInvalid",
-		"control_method fehlt (loxone oder tasmota)": "controlInvalid",
-		"control_method muss eine Zeichenkette sein": "controlInvalid",
-		"Zone nicht gefunden": "zoneNotFound",
-	};
-	for (const [message, key] of Object.entries(expected)) assert.equal(model.backendMessageKey(message), key, message);
+	const expected = [
+		["MQTT nicht verbunden", "mqttUnavailable"],
+		["Timeout - Keine Antwort", "deviceTimeout"],
+		["Topic erforderlich", "topicInvalid"],
+		["tasmota_topic fehlt für Steuerungsart tasmota", "topicInvalid"],
+		["tasmota_topic darf weder / noch + oder # enthalten", "topicInvalid"],
+		["tasmota_relay muss zwischen 1 und 32 liegen", "relayInvalid"],
+		["relay muss eine positive Zahl sein", "relayInvalid"],
+		["loxone_output fehlt für Steuerungsart loxone", "outputInvalid"],
+		["control_method fehlt (loxone oder tasmota)", "controlInvalid"],
+		["control_method muss eine Zeichenkette sein", "controlInvalid"],
+		["Zone nicht gefunden", "zoneNotFound"],
+	];
+	for (const [message, key] of expected) assert.equal(model.backendMessageKey(message), key, message);
 	assert.equal(model.backendMessageKey('Unbekannte Steuerungsart "mqtt" (loxone oder tasmota)'), "controlInvalid");
 	assert.equal(model.backendMessageKey("Something else"), null);
 	assert.equal(model.backendMessageKey(undefined), null);
@@ -136,7 +136,7 @@ test("backend control and device test errors map to translated messages", () => 
 	};
 	walk(root);
 	const backend = sources.join("\n");
-	for (const message of Object.keys(expected)) assert.ok(backend.includes(message), `backend message missing: ${message}`);
+	for (const [message] of expected) assert.ok(backend.includes(message), `backend message missing: ${message}`);
 	assert.ok(backend.includes("Unbekannte Steuerungsart %q"));
 });
 
