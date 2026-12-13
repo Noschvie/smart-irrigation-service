@@ -34,7 +34,7 @@ def fetch(base: str) -> list[dict]:
 
 
 def kind(trigger: str) -> str:
-    # Go records schedule_<id> where Node records schedule (GO-BACKEND.md).
+    # Go records schedule_<id> where Node records schedule (BACKEND.md).
     return "schedule" if (trigger or "").startswith("schedule") else (trigger or "")
 
 
@@ -99,7 +99,7 @@ def main() -> None:
                 print(f"  {line(it[0])}  |  {it[1]['duration']} min")
             else:
                 print(f"  {line(it)}")
-    print("\nAbweichungen mit dem Abschnitt 'Abweichungen zum Node-Backend' in docs/GO-BACKEND.md abgleichen.")
+    print("\nAbweichungen mit dem Abschnitt 'Abweichungen zum Node-Backend' in docs/BACKEND.md abgleichen.")
     sys.exit(0)
 
 

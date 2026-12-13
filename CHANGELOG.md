@@ -23,6 +23,9 @@ backend) used [Semantic Versioning](https://semver.org/).
   `test/viewer/dashboard.test.js` (CI-Job „Viewer wall panel tests“).
 
 ### Changed
+- `docs/GO-BACKEND.md` heisst jetzt `docs/BACKEND.md`; alle Verweise in Doku,
+  README und Tools sind angepasst. Aeltere Eintraege unten nennen noch den
+  alten Namen.
 - Die kanonische OpenAPI-Spezifikation liegt jetzt unter `api/openapi.yaml`;
   der Viewer bettet sie ueber das Paket `api` direkt ein, die bisherigen Dateien
   unter `internal/viewer/web/docs/` und `webfrontend/docs/` entfallen (#91).

@@ -36,7 +36,7 @@ und frischen ihn auf. Basis-Images werden immer neu gezogen. Ein neuer Push auf
 einen Pull Request bricht den laufenden Lauf des vorigen Commits ab.
 
 Das Image enthaelt das Go-Backend (`cmd/irrigationd`,
-[GO-BACKEND.md](GO-BACKEND.md)) aus dem `Dockerfile`. Node-Images werden von
+[BACKEND.md](BACKEND.md)) aus dem `Dockerfile`. Node-Images werden von
 GitHub nicht mehr gebaut oder veroeffentlicht. Release-Tags
 aus der Zeit vor dem Go-Backend werden beim woechentlichen Lauf nicht neu
 gebaut. Bis zum Abschluss der Portierung (Plan 4) ist das Go-Image nicht fuer

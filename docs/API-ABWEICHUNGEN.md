@@ -100,7 +100,7 @@ Bewaesserung) und 503 bei `POST /tasmota/query-all` (ohne
 MQTT-Verbindung). Die Abweichungen im Verhalten dieser Routen (Import mit
 Pruefung vorab, Reset nur mit `IRRIGATION_DATABASE_RESET=true`, `value`
 Pflicht bei `POST /mqtt/test`) stehen in
-[GO-BACKEND.md](GO-BACKEND.md), Abschnitt "Restliche Routen".
+[BACKEND.md](BACKEND.md), Abschnitt "Restliche Routen".
 
 Die aus BE-Items und Entscheidungen folgenden Verhaltensaenderungen (BE-02,
 BE-03, E-05, BE-08 usw.) stehen mit Ist- und Zielverhalten in
