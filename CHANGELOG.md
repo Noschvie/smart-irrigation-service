@@ -11,6 +11,8 @@ backend) used [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [v2026.12.13] - 2026-12-13
+
 ### Added
 - Logging (#95): Backend und Viewer schreiben `slog`-Meldungen ab `ERROR` auf
   stderr, `DEBUG`, `INFO` und `WARN` weiter auf stdout (neues Paket
