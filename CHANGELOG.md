@@ -36,6 +36,15 @@ backend) used [Semantic Versioning](https://semver.org/).
   Historieneintrag `skipped`. Eine als aktiv gespeicherte Altzone blockiert
   weitere Starts, bis sie auf Loxone oder Tasmota umgestellt und gestoppt
   wurde. Die MQTT-Verbindung fuer Tasmota, Sensoren und Status bleibt (#88).
+- **Breaking (Compose):** Die Services in `docker-compose.yml` heissen jetzt
+  wie ihre Container und Syslog-Tags: `smart-irrigation` (bisher
+  `smartirrigation`) und `smart-irrigation-viewer` (bisher `viewer`). Das
+  Profil bleibt `viewer` (#96). Auf bestehenden Hosts vor dem Austausch der
+  Compose-Datei `docker compose --profile viewer down` ausfuehren (sonst
+  scheitert der Start an den belegten Containernamen), in einer
+  `docker-compose.override.yml` die Service-Schluessel umbenennen und eigene
+  Aufrufe wie `docker compose logs smartirrigation` anpassen. Daten in
+  `volumes/` bleiben unveraendert.
 
 ## [v2026.12.11] - 2026-12-11
 

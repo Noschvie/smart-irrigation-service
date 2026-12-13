@@ -621,12 +621,12 @@ unter `BASE_PATH/wall-panel`.
 
 Der Viewer schreibt sein Log als JSON auf stdout, wie das Backend. Den
 Docker-Syslog-Treiber setzt eine `docker-compose.override.yml` neben der
-Compose-Datei, mit dem Servicenamen `viewer` (Backend: `smartirrigation`) und
-dem Tag `smart-irrigation-viewer`:
+Compose-Datei, mit dem Servicenamen `smart-irrigation-viewer` (Backend:
+`smart-irrigation`), der zugleich Containername und Tag ist:
 
 ```yaml
 services:
-  viewer:
+  smart-irrigation-viewer:
     logging:
       driver: syslog
       options:
