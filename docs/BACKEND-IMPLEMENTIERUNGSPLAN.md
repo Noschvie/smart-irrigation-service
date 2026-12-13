@@ -87,24 +87,83 @@ leitet die Ausgabe ueber den `syslog`-Logging-Treiber per UDP an den
 phylax-syslog-service weiter, der sie pro Host in Dateien ablegt, rotiert und
 optional in seiner Nachrichtendatenbank fuer den Syslog Viewer speichert:
 
+Der Logging-Treiber wird nicht in der `docker-compose.yml` des Repositorys
+gesetzt, weil die Adresse des Syslog-Dienstes je Installation verschieden ist.
+Er kommt in eine `docker-compose.override.yml` neben der Compose-Datei; Docker
+Compose liest sie automatisch mit ein. Die Servicenamen muessen denen der
+Compose-Datei entsprechen: `smartirrigation` (Backend) und `viewer` (Viewer,
+nur mit `--profile viewer`), nicht die Containernamen.
+
 ```yaml
+# docker-compose.override.yml
 services:
-  smart-irrigation:
+  smartirrigation:
     logging:
       driver: syslog
       options:
         syslog-address: "udp://<host-des-phylax-syslog-service>:514"
         syslog-format: rfc5424
         tag: smart-irrigation
+  viewer:
+    logging:
+      driver: syslog
+      options:
+        syslog-address: "udp://<host-des-phylax-syslog-service>:514"
+        syslog-format: rfc5424
+        tag: smart-irrigation-viewer
 ```
 
-- Die Adresse loest der Docker-Daemon auf dem Host auf, nicht der Container;
-  ein Compose-Servicename funktioniert hier nicht.
+- `<host-des-phylax-syslog-service>` ist die IP-Adresse oder der Hostname des
+  Rechners, auf dem der phylax-syslog-service laeuft. Die Adresse loest der
+  Docker-Daemon auf dem Host auf, nicht der Container; ein
+  Compose-Servicename funktioniert hier nicht.
+- Mit `syslog-format: rfc5424` landet `tag` im Feld APP-NAME; der
+  phylax-syslog-service fuehrt es als Tag. Als Hostname schickt Docker den
+  Namen des Docker-Hosts mit, nicht den Containernamen. Backend und Viewer
+  sind dadurch ueber den Tag getrennt. Ohne `tag` setzt Docker die ersten
+  zwoelf Zeichen der Container-ID, die sich bei jedem Neuanlegen aendern.
+- Ein Override fuer `viewer` ohne aktives Profil `viewer` schadet nicht;
+  Compose startet den Dienst trotzdem nur mit dem Profil.
+- Nach dem Anlegen oder Aendern: `docker compose --profile viewer up -d`
+  legt die Container mit dem neuen Treiber neu an; ein `restart` reicht
+  nicht. Pruefen mit
+  `docker inspect -f '{{.HostConfig.LogConfig}}' smart-irrigation`.
 - UDP blockiert das Backend nicht, wenn der Syslog-Dienst nicht erreichbar ist.
   Einzelne verlorene Zeilen sind hinnehmbar; `docker logs` bleibt ueber
   Dockers Dual Logging verfuegbar.
 - Das Backend schreibt fuer die Langzeitablage keine eigene Logdatei mehr; das
   Root-Dateisystem kann read-only bleiben.
+
+**Alternative `daemon.json`:** Statt je Dienst laesst sich der Treiber als
+Standard fuer alle Container des Hosts in `/etc/docker/daemon.json` setzen:
+
+```json
+{
+  "log-driver": "syslog",
+  "log-opts": {
+    "syslog-address": "udp://<host-des-phylax-syslog-service>:514",
+    "syslog-format": "rfc5424",
+    "tag": "{{.Name}}"
+  }
+}
+```
+
+`{{.Name}}` ergibt den Containernamen, hier also `smart-irrigation` und
+`smart-irrigation-viewer`, wie im Override oben. Das betrifft dann aber alle
+Container des Hosts, erfordert einen Neustart des Docker-Daemons
+(`systemctl restart docker`) und gilt nur fuer neu angelegte Container.
+Eine Angabe `logging:` in Compose hat Vorrang vor `daemon.json`.
+
+**Severity:** Der Syslog-Treiber kennt nur zwei Stufen: Zeilen auf stdout
+kommen als `info` (6) an, Zeilen auf stderr als `err` (3). Backend und Viewer
+schreiben ihr `slog`-JSON vollstaendig auf stdout (`cmd/irrigationd`,
+`cmd/viewer`). Im phylax-syslog-service steht deshalb heute jede Meldung auf
+`info`, auch `level":"ERROR"`; nur Go-Laufzeitfehler (`panic`) gehen auf
+stderr und kommen als `err` an. Der Filter "errors or worse" des Syslog
+Viewers zeigt Fehler des Backends damit nicht. Die feinere Stufe steht nur im
+JSON-Feld `level` der Nachricht. Eine Aufteilung (`WARN` und hoeher auf
+stderr, Rest auf stdout) ist vorgeschlagen, aber noch nicht entschieden;
+`warning` (4) ist ueber den Docker-Treiber auch dann nicht erreichbar.
 
 **Folge fuer `GET /api/logs`:** Der Endpunkt gehoert zur API-Spezifikation
 (GUI-Spezifikation 6.2) und bleibt erhalten. Er liefert weiterhin formatierte

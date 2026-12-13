@@ -59,7 +59,8 @@ services:
       - ./volumes/config:/config
     # Health check built into the image (irrigationd healthcheck).
     # Logs: JSON on stdout; to the phylax-syslog-service with the syslog
-    # logging driver (docs/BACKEND-IMPLEMENTIERUNGSPLAN.md, 3.1).
+    # logging driver, set in a docker-compose.override.yml for the services
+    # smartirrigation and viewer (docs/BACKEND-IMPLEMENTIERUNGSPLAN.md, 3.1).
 
   # Web GUI with Keycloak sign-in; only with "--profile viewer". Use the
   # same image tag as the backend: viewer and backend with the same version
@@ -93,6 +94,7 @@ services:
       - irrigation-network
     # Health check built into the image (viewer healthcheck). The viewer
     # does not start without complete Keycloak configuration.
+    # Logs: JSON on stdout, syslog driver as for the backend (plan 3.1).
 
 networks:
   irrigation-network:

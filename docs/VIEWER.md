@@ -617,6 +617,29 @@ Das Backend liefert keine alte GUI oder altes Wall-Panel mehr aus. Bestehende
 Links muessen auf die Viewer-Routen umgestellt werden; das Wall-Panel liegt
 unter `BASE_PATH/wall-panel`.
 
+### Logs an den phylax-syslog-service
+
+Der Viewer schreibt sein Log als JSON auf stdout, wie das Backend. Den
+Docker-Syslog-Treiber setzt eine `docker-compose.override.yml` neben der
+Compose-Datei, mit dem Servicenamen `viewer` (Backend: `smartirrigation`) und
+dem Tag `smart-irrigation-viewer`:
+
+```yaml
+services:
+  viewer:
+    logging:
+      driver: syslog
+      options:
+        syslog-address: "udp://<host-des-phylax-syslog-service>:514"
+        syslog-format: rfc5424
+        tag: smart-irrigation-viewer
+```
+
+`syslog-address` ist die IP-Adresse oder der Hostname des Rechners mit dem
+phylax-syslog-service, kein Compose-Servicename. Vollstaendiges Beispiel fuer
+beide Dienste, die Alternative `daemon.json` und der Hinweis zur Severity
+(heute kommt alles als `info` an): [Backend-Plan 3.1](BACKEND-IMPLEMENTIERUNGSPLAN.md#31-logging-ueber-den-phylax-syslog-service).
+
 ### Ungeschuetzter LAN-Zugang (Stufe 1)
 
 **Port 8030 hat keine Anmeldung.** Die REST-API umgeht dort
