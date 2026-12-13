@@ -107,7 +107,9 @@ keine Konfigurationsdatei.
 (etwa `updated_at` der Saisonfaktoren) wie beim Node-Backend.
 
 Logs gehen als JSON auf stdout und von dort ueber den Docker-Logging-Treiber an
-den phylax-syslog-service (Plan 3.1).
+den phylax-syslog-service (Plan 3.1, dort das Beispiel fuer
+`docker-compose.override.yml` mit dem Servicenamen `smartirrigation`). Weil
+alles auf stdout geht, kommt jede Meldung dort als `info` an.
 
 ## Persistenz
 
