@@ -182,6 +182,7 @@ if (typeof document !== "undefined") (() => {
 	const zoneNamesSaveButton = $("[data-zone-names-save]");
 	const zoneCreateForm = $("[data-zone-create]");
 	const winterCheckbox = $("[data-winter]");
+	const moistureCheckbox = $("[data-moisture-enabled]");
 	const seasonalSaveButton = $("[data-seasonal-save]");
 	const dailySaveButton = $("[data-daily-save]");
 	const tabs = [...root.querySelectorAll("[data-setup-tab]")];
@@ -389,9 +390,14 @@ if (typeof document !== "undefined") (() => {
 		return values;
 	}
 
-	async function loadZones() {
+	async function readZones() {
 		const zones = await request("/api/zones");
 		if (!Array.isArray(zones)) throw new Error(t("error"));
+		return zones;
+	}
+
+	async function loadZones() {
+		const zones = await readZones();
 		const unsaved = drafts();
 		state.zones = zones;
 		const target = $("[data-zones]");
@@ -456,8 +462,7 @@ if (typeof document !== "undefined") (() => {
 	}
 
 	async function currentZone(id) {
-		const zones = await request("/api/zones");
-		if (!Array.isArray(zones)) throw new Error(t("error"));
+		const zones = await readZones();
 		const zone = zones.find(item => String(item.id) === String(id));
 		if (!zone) throw new Error(t("zoneNotFound"));
 		return zone;
@@ -468,8 +473,7 @@ if (typeof document !== "undefined") (() => {
 		if (document.hidden) return;
 		if ($('[data-setup-panel="irrigation"]')?.hidden && !controlDialog.open) return;
 		try {
-			const zones = await request("/api/zones");
-			if (!Array.isArray(zones)) throw new Error(t("error"));
+			const zones = await readZones();
 			for (const button of root.querySelectorAll("[data-control-edit]")) {
 				const zone = zones.find(item => String(item.id) === button.dataset.controlEdit);
 				const locked = !zone || SetupModel.zoneRunning(zone);
@@ -585,7 +589,10 @@ if (typeof document !== "undefined") (() => {
 		button.disabled = true;
 		try {
 			const data = await request("/api/tasmota/test", json(result.body));
-			if (data.current_state !== "ON" && data.current_state !== "OFF") throw new Error(t("error"));
+			if (data.current_state !== "ON" && data.current_state !== "OFF") {
+				if (stillCurrent()) controlFeedback(t("error"), true);
+				return;
+			}
 			if (stillCurrent()) controlFeedback(data.current_state === "ON" ? t("deviceOn") : t("deviceOff"));
 		} catch (error) { if (stillCurrent()) controlFeedback(error.message, true); }
 		finally { button.disabled = false; }
@@ -793,8 +800,8 @@ if (typeof document !== "undefined") (() => {
 				request("/api/seasonal-factors"), request("/api/mqtt/status"),
 			]);
 			state.config = config;
-			$("[data-moisture-enabled]").checked = config.moisture?.enabled !== false;
-			$("[data-moisture-enabled]").disabled = false;
+			moistureCheckbox.checked = config.moisture?.enabled !== false;
+			moistureCheckbox.disabled = false;
 			state.sequences = Array.isArray(sequences) ? sequences : [];
 			renderWeather(config);
 			$("[data-loxone-host]").textContent = `${t("host")}: ${config.loxone?.host || t("notConfigured")}`;
@@ -811,7 +818,7 @@ if (typeof document !== "undefined") (() => {
 	}
 
 	weatherTestButton.addEventListener("click", testWeather);
-	$("[data-moisture-enabled]").addEventListener("change", async event => {
+	moistureCheckbox.addEventListener("change", async event => {
 		const checkbox = event.currentTarget;
 		const enabled = checkbox.checked;
 		await action(checkbox, async () => {
