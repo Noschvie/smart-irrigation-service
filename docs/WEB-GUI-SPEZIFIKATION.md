@@ -425,16 +425,18 @@ bei Feldwechsel per `PUT /api/zones/{id}` mit
 `{"default_duration":10}` gespeichert. Bestandsvalidierung: ganze Zahl 1 bis
 120 Minuten, danach Liste neu laden.
 
-Die Zonenverwaltung liegt im Reiter „Bewaesserung“ der Einstellungen.
+Die Zonenverwaltung liegt im Reiter „Zonen“ der Einstellungen (O-51).
 Nur die Zonenverwaltung zeigt Steuerungsart und Ziel; alle Zonen bleiben dort
-und in den Editoren sichtbar. Admins legen Loxone-
+und in den Editoren sichtbar. Zonen ohne Ventilzuordnung nach O-50 sind dort
+dezent mit „Kein Ventil“ gekennzeichnet. Admins legen Loxone-
 oder Tasmota-Zonen mit `POST /api/zones` an und bearbeiten das Ziel per
 `PUT /api/zones/{id}/control` im nativen Dialog (O-46 bis O-49). Loxone
 benoetigt einen Ausgang, vorgeschlagen als `IrrigationValve{hoechste ID + 1}`;
 Tasmota benoetigt ein Topic ohne `/`, `+`, `#` und ein Relais 1 bis 32.
 Das Backend vergibt die ID. Fuer laufende Zonen ist die Bearbeitung gesperrt;
 der Viewer prueft den Status beim Oeffnen und vor dem Speichern erneut und
-aktualisiert die Sperre alle 10 Sekunden, solange der Reiter sichtbar ist.
+aktualisiert die Sperre alle 10 Sekunden, solange der Reiter sichtbar oder
+der Steuerungsdialog offen ist (bei sichtbarer Seite).
 Fehlermeldungen des Backends zu Steuerung und Geraetetest werden in der
 Sprache der GUI angezeigt.
 Der reine Geraetetest `POST /api/tasmota/test` liest den Relaisstatus, schaltet
@@ -1257,6 +1259,7 @@ Layoutanforderung darf eine Aenderung der bestehenden Backend-API voraussetzen.
 | O-48 | Geraetetest | Festgelegt 2026-12-12 (#89, #92), vom Product Owner bestaetigt 2026-12-12: Nur Statusabfrage ueber `POST /api/tasmota/test`, kein Testschalten; Probeschalten ueber den Zonenstart im Dashboard. |
 | O-49 | Berechtigung | Festgelegt 2026-12-12 (#89, #92), vom Product Owner bestaetigt 2026-12-12, Dashboard-Anzeige durch O-50 ersetzt: Steuerung anlegen, bearbeiten und Geraetetest nur fuer `irrigation-admins`; `irrigation-users` sehen die Zuordnung nicht im Dashboard, der Viewer antwortet ihnen auf die neuen Routen mit `403`. |
 | O-50 | Kompakte Zonenuebersicht | Festgelegt und vom Product Owner bestaetigt 2026-12-13 (K1–K8): Viewer-seitiger Filter ohne Backend-Vertragsaenderung fuer Dashboard und Wall-Panel: `loxone` mit nicht leerem `loxone_output` oder `tasmota` mit nicht leerem `tasmota_topic` (Leerraum allein ist leer). Alle anderen Zonen werden ausgeblendet, ausser sie laufen oder ihr Ventilzustand ist unsicher. Nur Admins sehen die Anzahl ausgeblendeter Zonen und einen Link zur Zonenverwaltung; sind alle Zonen ausgeblendet, erscheint ein eigener Leertext. Die Ventilzuordnung steht ausschliesslich in der Zonenverwaltung, nicht im Dashboard oder Tooltip. Die kompakte Kachel behaelt Textstatus, Unsicherheitswarnung und Bedienung; bei deaktivierter Bodenfeuchte entfaellt deren Wert ohne Luecke. Zonenverwaltung sowie Sequenz- und Zeitplaneditor bleiben ungefiltert. |
+| O-51 | Setup-Reiter Zonen | Festgelegt und vom Product Owner bestaetigt 2026-12-13 (Z1–Z7): Die vollstaendige Zonenverwaltung liegt unter „Zonen“ / „Zones“; Reihenfolge: Anlage, Zonen, Wetter, Sensoren, Bewaesserung, Daten & Wartung. Feuchteeinstellungen bleiben unter Sensoren; Wintersperre, saisonale Faktoren und Daily-Check unter Bewaesserung. Die Auswahl wird im URL-Fragment gespeichert (`#system`, `#zones`, `#weather`, `#sensors`, `#irrigation`, `#maintenance`); ohne oder bei unbekanntem Fragment wird Anlage angezeigt. Dashboard-Admins gelangen ueber `#zones` zur Verwaltung. Zonen ohne Ventil nach O-50 erhalten dort einen dezenten Statushinweis. Die Sperre nach O-47 wird bei sichtbarer Seite und sichtbarem Reiter Zonen oder offenem Steuerungsdialog alle 10 Sekunden aktualisiert. |
 ### 11.8 Docker-Auslieferung fuer AMD64 und ARM64
 
 Fuer die neue GUI wird ein veroeffentlichtes Docker-Image fuer

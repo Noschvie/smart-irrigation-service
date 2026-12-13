@@ -330,7 +330,7 @@ WebSocket-Verbindungszustand auf allen normalen Viewer-Seiten.
   nicht leerem `loxone_output` oder `tasmota` mit nicht leerem
   `tasmota_topic` vor; Leerraum allein zaehlt als leer. Andere Zonen werden
   ausgeblendet, ausser sie laufen oder der Ventilzustand ist unsicher. Admins
-  sehen die Anzahl ausgeblendeter Zonen mit Link nach `BASE_PATH/setup#irrigation`;
+  sehen die Anzahl ausgeblendeter Zonen mit Link nach `BASE_PATH/setup#zones`;
   ohne sichtbare Zonen erscheint ein eigener Leertext. Die Ventilzuordnung
   steht nur in der Zonenverwaltung, die wie die Planungseditoren alle Zonen
   behaelt. Unsichere Zonen bieten Stopp an, auch bei inaktivem Status; bei
@@ -458,7 +458,14 @@ Alle Schreibaufrufe laufen mit CSRF-Token ueber die Positivliste des Viewers
 (Admin-Pfade serverseitig gesperrt fuer `irrigation-users`); Fehler des
 Backends werden angezeigt, nichts wird automatisch wiederholt. Bestaetigungen
 nutzen den nativen Dialog nach O-31 (`static/confirm-dialog.js`).
-Die Zonenverwaltung liegt im Reiter „Bewaesserung“. Solange er sichtbar oder
+Die Zonenverwaltung liegt im Reiter „Zonen“ und kennzeichnet Zonen ohne
+Ventilzuordnung mit „Kein Ventil“. Die Feuchteeinstellungen bleiben unter
+„Sensoren“, Wintersperre, saisonale Faktoren und Daily-Check unter
+„Bewaesserung“. Die Reiterfolge ist Anlage, Zonen, Wetter, Sensoren,
+Bewaesserung, Daten & Wartung. Die Reiterwahl steht im URL-Fragment
+(z. B. `#zones`); ohne oder mit unbekanntem Fragment ist „Anlage“ gewaehlt
+(O-51).
+Solange der Reiter „Zonen“ sichtbar oder
 der Steuerungsdialog offen ist, aktualisiert der Viewer die Sperre laufender
 Zonen alle 10 Sekunden; ein fehlgeschlagener Abruf sperrt die Schaltflaechen
 und wird einmal gemeldet. Bekannte Backend-Meldungen zu Steuerung und

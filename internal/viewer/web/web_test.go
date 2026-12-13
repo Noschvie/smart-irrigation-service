@@ -243,8 +243,8 @@ func TestPlanningAndSetupPagesRenderLocalizedFeatureViews(t *testing.T) {
 		{"/sequences", "en", []string{"planning-page", "data-kind=\"sequences\"", "Add step", "execution order"}},
 		{"/schedules", "de", []string{"planning-page", "data-kind=\"schedules\"", "Wochentage", "Zeitzone des Zeitplaners nicht verfügbar", "planning-confirm-dialog"}},
 		{"/schedules", "en", []string{"planning-page", "data-kind=\"schedules\"", "Weekdays", "scheduler time zone unavailable", "planning-confirm-dialog"}},
-		{"/setup", "de", []string{"setup-page", `role="tablist"`, "Anlage", "Wetter", "Sensoren", "Bewässerung", "Daten &amp; Wartung", `data-setup-panel="system"`, "Wetterkonfiguration", "Saisonale Faktoren", "Datenexport", "setup-confirm-dialog", "setup-control-dialog", "Steuerung bearbeiten", "Gerät prüfen", "Zone erst stoppen"}},
-		{"/setup", "en", []string{"setup-page", `role="tablist"`, "System", "Weather", "Sensors", "Irrigation", "Data &amp; maintenance", `data-setup-panel="system"`, "Weather configuration", "Seasonal factors", "Data export", "setup-confirm-dialog", "setup-control-dialog", "Edit control", "Check device", "Stop the zone first"}},
+		{"/setup", "de", []string{"setup-page", `role="tablist"`, "Anlage", "Zonen", "Wetter", "Sensoren", "Bewässerung", "Daten &amp; Wartung", `data-setup-panel="system"`, "Wetterkonfiguration", "Saisonale Faktoren", "Datenexport", "setup-confirm-dialog", "setup-control-dialog", "Steuerung bearbeiten", "Gerät prüfen", "Zone erst stoppen"}},
+		{"/setup", "en", []string{"setup-page", `role="tablist"`, "System", "Zones", "Weather", "Sensors", "Irrigation", "Data &amp; maintenance", `data-setup-panel="system"`, "Weather configuration", "Seasonal factors", "Data export", "setup-confirm-dialog", "setup-control-dialog", "Edit control", "Check device", "Stop the zone first"}},
 	}
 	for _, tc := range tests {
 		res := get(t, newHandler("/irrigation", fixed{admin}), "/irrigation"+tc.path, "Accept-Language", tc.language)
@@ -277,6 +277,55 @@ func TestPlanningAndSetupPagesRenderLocalizedFeatureViews(t *testing.T) {
 		}
 		if res := get(t, newHandler("", fixed{admin}), path); !strings.Contains(res.body, " data-create>") {
 			t.Errorf("%s offers no create button to admins", path)
+		}
+	}
+}
+
+func TestSetupZoneTabLayout(t *testing.T) {
+	for _, lang := range []struct{ code, tab, hint string }{
+		{"de", "Zonen", "Kein Ventil"},
+		{"en", "Zones", "No valve"},
+	} {
+		res := get(t, newHandler("/irrigation", fixed{admin}), "/irrigation/setup", "Accept-Language", lang.code)
+		previous := -1
+		for _, id := range []string{"system", "zones", "weather", "sensors", "irrigation", "maintenance"} {
+			tab := `data-setup-tab="` + id + `"`
+			index := strings.Index(res.body, tab)
+			if strings.Count(res.body, tab) != 1 || index <= previous {
+				t.Fatalf("%s: tab %s missing or out of order", lang.code, id)
+			}
+			previous = index
+		}
+		for _, want := range []string{
+			`data-setup-tab="zones">` + lang.tab + `</button>`,
+			`data-no-valve="` + lang.hint + `"`,
+			`id="setup-panel-zones" aria-labelledby="setup-tab-zones" data-setup-panel="zones" hidden`,
+		} {
+			if !strings.Contains(res.body, want) {
+				t.Errorf("%s: missing %q", lang.code, want)
+			}
+		}
+		zones := strings.Index(res.body, `data-setup-panel="zones"`)
+		weather := strings.Index(res.body, `data-setup-panel="weather"`)
+		irrigation := strings.Index(res.body, `data-setup-panel="irrigation"`)
+		maintenance := strings.Index(res.body, `data-setup-panel="maintenance"`)
+		if zones < 0 || weather <= zones || irrigation <= weather || maintenance <= irrigation {
+			t.Fatalf("%s: panels missing or out of order", lang.code)
+		}
+		for _, marker := range []string{`data-add-zone`, `data-zone-create`, `data-zones aria-busy`, `data-zone-names-save`} {
+			if !strings.Contains(res.body[zones:weather], marker) || strings.Contains(res.body[irrigation:maintenance], marker) {
+				t.Errorf("%s: %s not exclusively in zones panel", lang.code, marker)
+			}
+		}
+		for _, marker := range []string{`data-winter`, `data-seasonal-form`, `data-daily-form`} {
+			if !strings.Contains(res.body[irrigation:maintenance], marker) {
+				t.Errorf("%s: %s missing in irrigation panel", lang.code, marker)
+			}
+		}
+		visibility := strings.Index(res.body, `/static/zone-visibility.js`)
+		setup := strings.Index(res.body, `/static/setup.js`)
+		if visibility < 0 || setup <= visibility {
+			t.Errorf("%s: zone visibility must load before setup", lang.code)
 		}
 	}
 }
