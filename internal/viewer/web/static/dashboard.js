@@ -176,7 +176,7 @@
 					: `${zone.control_method || "—"} · ${valveName(zone.loxone_output)}`;
 			addFact(labels.valve, target);
 			addFact(labels.lastWatered, relativeWatered(zone.last_watered));
-			addFact(labels.moisture, zone.moisture == null || zone.moisture_status === "missing" || zone.moisture_status === "invalid"
+			if (zone.moisture_status !== "disabled") addFact(labels.moisture, zone.moisture == null || zone.moisture_status === "missing" || zone.moisture_status === "invalid"
 				? labels.notReported
 				: `${format(zone.moisture, "%")}${zone.moisture_status === "stale" ? ` · ${labels.stale}` : ""}`);
 
@@ -204,7 +204,7 @@
 		const zone = state.zones.find(item => String(item.id) === String(data.zone_id));
 		if (!zone) return;
 		if (message.type === "zone_update" && data.is_active != null) zone.is_active = data.is_active;
-		if (message.type === "moisture_update" && data.moisture != null) {
+		if (message.type === "moisture_update" && zone.moisture_status !== "disabled" && data.moisture != null) {
 			zone.moisture = data.moisture;
 			zone.moisture_status = "valid";
 		}

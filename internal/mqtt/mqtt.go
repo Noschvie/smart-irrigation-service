@@ -65,7 +65,8 @@ type Options struct {
 	// Version is published as <base>/detail/system/version.
 	Version string
 	// Now returns the time of status messages.
-	Now func() time.Time
+	Now             func() time.Time
+	MoistureEnabled func() bool
 }
 
 // System status payloads.
@@ -79,6 +80,7 @@ type Client struct {
 	o         Options
 	connected atomic.Bool
 
+	applyMu   sync.Mutex
 	mu        sync.Mutex
 	cm        *autopaho.ConnectionManager
 	cancel    context.CancelFunc
@@ -134,6 +136,8 @@ func (c *Client) BaseTopic() string {
 // cfg. The connection is established and kept in the background; Apply
 // fails only for an invalid configuration.
 func (c *Client) Apply(ctx context.Context, cfg appconfig.MQTT) error {
+	c.applyMu.Lock()
+	defer c.applyMu.Unlock()
 	c.disconnect(ctx)
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -209,20 +213,28 @@ func (c *Client) Apply(ctx context.Context, cfg appconfig.MQTT) error {
 
 // Subscriptions returns the topic filters the client subscribes to.
 func Subscriptions(base string) []paho.SubscribeOptions {
-	return []paho.SubscribeOptions{
+	return subscriptions(base, true)
+}
+
+func subscriptions(base string, moistureEnabled bool) []paho.SubscribeOptions {
+	out := []paho.SubscribeOptions{
 		// Tasmota state of every device: feedback works also for devices
 		// added after the connect (finding NEW-01 of the Node backend).
 		{Topic: "stat/+/+", QoS: 0},
-		{Topic: "tele/+/SENSOR", QoS: 0},
-		{Topic: base + "/moisture/zone/+", QoS: 1},
-		{Topic: base + "/command/zone/+", QoS: 1},
 	}
+	if moistureEnabled {
+		out = append(out, paho.SubscribeOptions{Topic: "tele/+/SENSOR", QoS: 0},
+			paho.SubscribeOptions{Topic: base + "/moisture/zone/+", QoS: 1})
+	}
+	out = append(out, paho.SubscribeOptions{Topic: base + "/command/zone/+", QoS: 1})
+	return out
 }
 
 func (c *Client) onUp(ctx context.Context, cm *autopaho.ConnectionManager, gen uint64) {
 	sctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	_, err := cm.Subscribe(sctx, &paho.Subscribe{Subscriptions: Subscriptions(c.BaseTopic())})
+	enabled := c.o.MoistureEnabled == nil || c.o.MoistureEnabled()
+	_, err := cm.Subscribe(sctx, &paho.Subscribe{Subscriptions: subscriptions(c.BaseTopic(), enabled)})
 	if err != nil {
 		c.o.Logger.Error("MQTT subscribe failed", "error", err)
 	}

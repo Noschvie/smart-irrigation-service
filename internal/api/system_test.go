@@ -114,6 +114,30 @@ func (e *env) exportData() map[string]any {
 	return expect(e.t, e.do("POST", "/api/backup/export?download=1", nil), 200).object(e.t)
 }
 
+func TestBackupMoistureSetting(t *testing.T) {
+	e := newEnv(t)
+	var changes int
+	e.opts.OnMoistureChanged = func() { changes++ }
+	e.h = NewHandler(e.opts)
+	expect(t, e.do("POST", "/api/settings/config", map[string]any{"moisture": map[string]any{"enabled": false}}), 200)
+	backup := e.exportData()
+	expect(t, e.do("POST", "/api/settings/config", map[string]any{"moisture": map[string]any{"enabled": true}}), 200)
+	expect(t, e.do("POST", "/api/backup/import", backup), 200)
+	if e.cfg.Get().MoistureEnabled || changes != 3 {
+		t.Fatalf("import did not restore or reload moisture setting: %v, changes %d", e.cfg.Get().MoistureEnabled, changes)
+	}
+	reloaded, _, err := appconfig.LoadDatabase(context.Background(), e.db, "")
+	if err != nil || reloaded.Get().MoistureEnabled {
+		t.Fatalf("setting not persisted: %+v, %v", reloaded, err)
+	}
+	data := backup["data"].(map[string]any)
+	delete(data["settings"].(map[string]any), "app.moisture.enabled")
+	expect(t, e.do("POST", "/api/backup/import", backup), 200)
+	if !e.cfg.Get().MoistureEnabled {
+		t.Fatal("old backup must default to enabled")
+	}
+}
+
 func TestBackupImportRoundTrip(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()

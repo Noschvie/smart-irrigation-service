@@ -458,3 +458,13 @@ test("live zone events update by ID; a closed connection reconnects after 5 s wi
 	retry.fn();
 	assert.notEqual(sockets.at(-1), socket);
 });
+
+test("disabled moisture is hidden even for a queued moisture event", async () => {
+	const { nodes, sockets } = setup({ routes: {
+		"GET /api/zones": () => response([{ id: 7, name: "Bed", is_active: 0, moisture: 42, moisture_status: "disabled" }]),
+	} });
+	await settle();
+	const socket = sockets.at(-1);
+	socket.dispatch("message", { data: JSON.stringify({ type: "moisture_update", data: { zone_id: 7, moisture: 21 } }) });
+	assert.doesNotMatch(nodes.get("[data-zone-list]").children[0].textContent, /42%|21%|Moisture/);
+});

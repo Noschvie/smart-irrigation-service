@@ -166,6 +166,17 @@ test('resume replaces the connection without duplicating timers; session expiry 
   assert.deepEqual(b.assigned, ['/irrigation/auth/login?return=%2Fwall-panel']);
 });
 
+test('disabled moisture stays hidden after a queued moisture update', async () => {
+  const b = browser();
+  await settle();
+  b.pending.push(Promise.resolve(b.response([{ id: 1, name: 'Zone', is_active: 0, moisture: 42, moisture_status: 'disabled' }])));
+  b.intervals.find(i => i.delay === 30000).fn();
+  await settle();
+  assert.equal(b.get('zoneList').children[0].children.length, 2);
+  b.sockets[0].emit('message', { data: JSON.stringify({ type: 'moisture_update', data: { zone_id: 1, moisture: 17 } }) });
+  assert.equal(b.get('zoneList').children[0].children.length, 2);
+});
+
 test('close code 1008 ends the session and goes to the sign-in', async () => {
   const b = browser();
   await settle();

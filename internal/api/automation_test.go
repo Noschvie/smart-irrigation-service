@@ -56,6 +56,7 @@ func TestMoistureStatus(t *testing.T) {
 	if z["moisture"] != 0.0 || z["moisture_updated_at"] != nil || z["moisture_status"] != "missing" {
 		t.Errorf("new zone %v", z)
 	}
+
 	// env.Now is 2026-07-31 22:30 UTC.
 	exec(t, e, fmt.Sprintf(`UPDATE zones SET moisture = 0, moisture_updated_at = '2026-07-31T22:00:00Z' WHERE id = %d`, id))
 	exec(t, e, `UPDATE zones SET moisture = 40, moisture_updated_at = '2026-07-29T22:00:00Z' WHERE id = 1`)
@@ -68,6 +69,30 @@ func TestMoistureStatus(t *testing.T) {
 		if got := byID[zid]["moisture_status"]; got != want {
 			t.Errorf("zone %v: moisture_status %v, want %s", zid, got, want)
 		}
+	}
+}
+
+func TestGlobalMoistureSetting(t *testing.T) {
+	e := newEnvWith(t, actuatortest.New())
+	id := e.createLoxoneZone("VI_1")
+	path := fmt.Sprintf("/api/zones/%d", id)
+	exec(t, e, fmt.Sprintf(`UPDATE zones SET moisture = 42, moisture_updated_at = '2026-07-31T22:00:00Z' WHERE id = %d`, id))
+	cfg := expect(t, e.do("GET", "/api/settings/config", nil), 200).object(t)
+	if cfg["moisture"].(map[string]any)["enabled"] != true {
+		t.Fatalf("default: %v", cfg)
+	}
+	expect(t, e.do("POST", "/api/settings/config", map[string]any{"moisture": map[string]any{"enabled": false}}), 200)
+	z := expect(t, e.do("GET", path, nil), 200).object(t)
+	if z["moisture"] != 42.0 || z["moisture_status"] != "disabled" || z["moisture_updated_at"] == nil {
+		t.Fatalf("disabled zone: %v", z)
+	}
+	expect(t, e.do("POST", "/api/mqtt/test", map[string]any{"sensor": "ct", "value": 42}), 409)
+	expect(t, e.do("PUT", path, map[string]any{"moisture_threshold": 20}), 200)
+	expect(t, e.do("POST", "/api/settings/config", map[string]any{"moisture": map[string]any{"enabled": "false"}}), 400)
+	expect(t, e.do("POST", "/api/settings/config", map[string]any{"moisture": map[string]any{"enabled": true}}), 200)
+	z = expect(t, e.do("GET", path, nil), 200).object(t)
+	if z["moisture"] != 42.0 || z["moisture_status"] != "valid" || z["moisture_threshold"] != 20.0 {
+		t.Fatalf("re-enabled zone: %v", z)
 	}
 }
 

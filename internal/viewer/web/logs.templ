@@ -66,7 +66,7 @@ templ HelpPage(meta PageMeta) {
 				<p class="subtitle">{ i18n.Text(ctx, "help.intro") }</p>
 			</div>
 		</div>
-		<div class="help-page">
+		<div class="help-page" data-base={ basePathFrom(ctx) }>
 			<details class="panel help-topic" open>
 				<summary><h2>{ i18n.Text(ctx, "help.features.title") }</h2></summary>
 				<p>{ i18n.Text(ctx, "help.features.text") }</p>
@@ -81,7 +81,7 @@ templ HelpPage(meta PageMeta) {
 				<p>{ i18n.Text(ctx, "help.mqtt.text") }</p>
 				<p>{ i18n.Text(ctx, "help.mqtt.topics") }</p>
 				<ul class="help-topics">
-					<li>{ i18n.Text(ctx, "help.mqtt.topic_moisture") }</li>
+					<li data-moisture-topic hidden>{ i18n.Text(ctx, "help.mqtt.topic_moisture") }</li>
 					<li>{ i18n.Text(ctx, "help.mqtt.topic_command") }</li>
 					<li>{ i18n.Text(ctx, "help.mqtt.topic_status") }</li>
 					<li>{ i18n.Text(ctx, "help.mqtt.topic_tasmota") }</li>

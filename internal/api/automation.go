@@ -57,6 +57,10 @@ func schedulerTimezone(loc *time.Location) *string {
 // withMoistureStatus adds moisture_status to a zone row (BE-05): valid,
 // missing, stale or invalid. moisture stays as stored for old clients.
 func (s *server) withMoistureStatus(row *store.Row) {
+	if !s.Config.Get().MoistureEnabled {
+		row.Set("moisture_status", string(irrigation.MoistureDisabled))
+		return
+	}
 	var value *int64
 	if v, ok := row.Get("moisture"); ok {
 		if n, ok := v.(int64); ok {

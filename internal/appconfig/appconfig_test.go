@@ -95,12 +95,31 @@ func TestLoadDatabaseDefaultsWithoutLegacyFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if result.Migrated || cfg.Get().Initialized || cfg.Get().Weather.Provider != DefaultProvider {
 		t.Errorf("defaults %+v, result %+v", cfg.Get(), result)
 	}
 	reloaded, _, err := LoadDatabase(context.Background(), db, "")
 	if err != nil || reloaded.Get().Weather.Location.Latitude != DefaultLatitude {
 		t.Errorf("database defaults %+v, %v", reloaded, err)
+	}
+}
+
+func TestMoistureSettingCompatibility(t *testing.T) {
+	values := Default().Settings()
+	delete(values, "app.moisture.enabled")
+	cfg, err := FromSettings(values)
+	if err != nil || !cfg.MoistureEnabled {
+		t.Fatalf("old settings: %+v, %v", cfg, err)
+	}
+	values["app.moisture.enabled"] = "false"
+	cfg, err = FromSettings(values)
+	if err != nil || cfg.MoistureEnabled || cfg.Settings()["app.moisture.enabled"] != "false" {
+		t.Fatalf("disabled setting: %+v, %v", cfg, err)
+	}
+	values["app.moisture.enabled"] = "invalid"
+	if _, err := FromSettings(values); err == nil {
+		t.Fatal("invalid setting accepted")
 	}
 }
 

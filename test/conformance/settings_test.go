@@ -51,6 +51,27 @@ func TestSettingsConfig(t *testing.T) {
 	o.Obj(t, "mqtt").Kinds(t, "enabled", KBool, "broker", KString, "baseTopic", KString).Lacks(t, "password")
 }
 
+func TestGlobalMoistureOption(t *testing.T) {
+	e := setup(t)
+	config := e.Call(t, "GET /settings/config", nil).Expect(t, 200).Object(t)
+	if e.Deviates(t, "MOISTURE-OPTION") {
+		config.Lacks(t, "moisture")
+		return
+	}
+	original, ok := config.Obj(t, "moisture").Raw()["enabled"].(bool)
+	if !ok {
+		t.Fatal("moisture.enabled must be a boolean")
+	}
+	t.Cleanup(func() {
+		e.Call(t, "POST /settings/config", map[string]any{"moisture": map[string]any{"enabled": original}}).Expect(t, 200)
+	})
+	e.Call(t, "POST /settings/config", map[string]any{"moisture": map[string]any{"enabled": false}}).Expect(t, 200).Object(t).Success(t)
+	e.Call(t, "GET /settings/config", nil).Expect(t, 200).Object(t).Obj(t, "moisture").Equal(t, "enabled", false)
+	e.Call(t, "POST /mqtt/test", map[string]any{"sensor": "test", "value": 42}).Expect(t, 409).Object(t).ErrorOnly(t)
+	e.Call(t, "POST /settings/config", map[string]any{"moisture": map[string]any{"enabled": true}}).Expect(t, 200).Object(t).Success(t)
+	e.Call(t, "GET /settings/config", nil).Expect(t, 200).Object(t).Obj(t, "moisture").Equal(t, "enabled", true)
+}
+
 func TestSettingsConfigSave(t *testing.T) {
 	e := setup(t)
 	id, _ := e.loxoneZone(t)

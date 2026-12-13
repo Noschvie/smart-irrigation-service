@@ -44,7 +44,12 @@ type Service struct {
 	Results ResultPublisher
 	// MoistureMaxAge: older moisture measurements are stale (BE-05);
 	// DefaultMoistureMaxAge if 0.
-	MoistureMaxAge time.Duration
+	MoistureMaxAge  time.Duration
+	MoistureEnabled func() bool
+}
+
+func (s *Service) moistureEnabled() bool {
+	return s.MoistureEnabled == nil || s.MoistureEnabled()
 }
 
 func (s *Service) now() time.Time {

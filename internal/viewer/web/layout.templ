@@ -33,6 +33,7 @@ templ Layout(meta PageMeta) {
 			<script src={ assetURL(ctx, meta.AssetVersion, "/static/planning.js") } defer></script>
 			<script src={ assetURL(ctx, meta.AssetVersion, "/static/services.js") } defer></script>
 			<script src={ assetURL(ctx, meta.AssetVersion, "/static/logs.js") } defer></script>
+			<script src={ assetURL(ctx, meta.AssetVersion, "/static/help.js") } defer></script>
 			<script src={ assetURL(ctx, meta.AssetVersion, "/static/swagger.js") } defer></script>
 		</head>
 		<body hx-boost={ boolString(meta.Current == nil || meta.Current.Key != "apidocs") }>

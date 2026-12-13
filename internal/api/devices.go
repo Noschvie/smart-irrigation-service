@@ -16,6 +16,10 @@ import (
 
 // mqttTest publishes a test moisture value on <base>/sensors/<sensor>/moisture.
 func (s *server) mqttTest(w http.ResponseWriter, r *http.Request) {
+	if !s.Config.Get().MoistureEnabled {
+		errorOnly(w, http.StatusConflict, "Bodenfeuchte ist deaktiviert")
+		return
+	}
 	body, status, err := readBody(r)
 	if err != nil {
 		errorOnly(w, status, err.Error())

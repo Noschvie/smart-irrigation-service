@@ -41,6 +41,8 @@
   "help.mqtt.text": "The broker, credentials and base topic are configured through the backend environment. MQTT is used for Tasmota, sensors and status messages; generic MQTT valve control is not supported. In the control dialog, Check device only reads relay status; use the normal dashboard zone start to switch it.",
   "help.mqtt.topics": "Topics below the base topic:",
   "help.mqtt.topic_moisture": "<base>/moisture/zone/<id>: soil moisture of the zone in percent",
+  "setup.moisture_enabled": "Enable soil moisture",
+  "setup.moisture_enabled_hint": "Turn off if no sensors are installed. Stored measurements and zone settings are preserved.",
   "help.mqtt.topic_command": "<base>/command/zone/<id>: start or stop",
   "help.mqtt.topic_status": "<base>/status/system, /status/zone/<id>, /status/winter-mode, /status/daily-check: state kept by the backend (retained)",
   "help.mqtt.topic_tasmota": "tele/+/SENSOR and stat/+/+: Tasmota sensors and switch states",

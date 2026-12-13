@@ -145,11 +145,13 @@ func serve(ctx context.Context, getenv func(string) string, stdout, stderr io.Wr
 	var ctl *control.Controller
 	var mq *mqtt.Client
 	var in *inbound
+	moistureEnabled := func() bool { return appCfg.Get().MoistureEnabled }
 	mq = mqtt.New(mqtt.Options{
-		Logger:    logger.With("component", "mqtt"),
-		Version:   version,
-		OnMessage: func(ctx context.Context, m mqtt.Message) { in.handle(ctx, m) },
-		OnStatus:  func(connected bool) { hub.Broadcast(ws.MQTTStatus(connected)) },
+		Logger:          logger.With("component", "mqtt"),
+		Version:         version,
+		MoistureEnabled: moistureEnabled,
+		OnMessage:       func(ctx context.Context, m mqtt.Message) { in.handle(ctx, m) },
+		OnStatus:        func(connected bool) { hub.Broadcast(ws.MQTTStatus(connected)) },
 		WinterMode: func(ctx context.Context) (bool, error) {
 			wm, err := db.WinterMode(ctx)
 			return wm.Enabled, err
@@ -180,7 +182,7 @@ func serve(ctx context.Context, getenv func(string) string, stdout, stderr io.Wr
 		OnFailure: func(f control.Failure) { hub.Broadcast(zoneErrorEvent(f)) },
 	})
 	in = &inbound{db: db, ctl: ctl, feedback: feedback, hub: hub, base: mq.BaseTopic, now: time.Now,
-		log: logger.With("component", "mqtt")}
+		log: logger.With("component", "mqtt"), moistureEnabled: moistureEnabled}
 	if err := ctl.Recover(ctx); err != nil {
 		logger.Error("database", "op", "active zones", "error", err)
 		return 1
@@ -195,7 +197,7 @@ func serve(ctx context.Context, getenv func(string) string, stdout, stderr io.Wr
 	wx.Location = cfg.Timezone
 	wx.Logger = logger.With("component", "weather")
 	irr := &irrigation.Service{Store: db, Runner: ctl, Location: cfg.Timezone, Logger: logger.With("component", "automation"),
-		Weather: wx, Results: mq}
+		Weather: wx, Results: mq, MoistureEnabled: moistureEnabled}
 	sched := scheduler.New(nil, logger.With("component", "scheduler"))
 	auto := &automations{sched: sched, db: db, irr: irr, wx: wx, loc: cfg.Timezone, log: logger.With("component", "scheduler")}
 	auto.start(ctx)
@@ -211,6 +213,12 @@ func serve(ctx context.Context, getenv func(string) string, stdout, stderr io.Wr
 		Irrigation:         irr,
 		Weather:            wx,
 		OnSchedulesChanged: func() { auto.reload(context.Background()) },
+		OnMoistureChanged: func() {
+			auto.reload(context.Background())
+			if err := mq.Apply(context.Background(), appCfg.Get().MQTT); err != nil {
+				logger.Error("MQTT not reconfigured after moisture setting changed", "error", err)
+			}
+		},
 		WSPort:             cfg.WSPort,
 		Location:           cfg.Timezone,
 		ScheduleLocation:   auto.loc,

@@ -754,6 +754,8 @@ if (typeof document !== "undefined") (() => {
 	// so the input focus stays (5.8).
 	function renderMoistureZones() {
 		const target = $("[data-moisture-zones]");
+		target.hidden = state.config?.moisture?.enabled === false;
+		if (target.hidden) { target.replaceChildren(); return; }
 		target.replaceChildren(el("h3", t("moisture")));
 		for (const zone of state.zones) {
 			const row = el("div", null, "setup-zone-row");
@@ -791,6 +793,8 @@ if (typeof document !== "undefined") (() => {
 				request("/api/seasonal-factors"), request("/api/mqtt/status"),
 			]);
 			state.config = config;
+			$("[data-moisture-enabled]").checked = config.moisture?.enabled !== false;
+			$("[data-moisture-enabled]").disabled = false;
 			state.sequences = Array.isArray(sequences) ? sequences : [];
 			renderWeather(config);
 			$("[data-loxone-host]").textContent = `${t("host")}: ${config.loxone?.host || t("notConfigured")}`;
@@ -807,6 +811,22 @@ if (typeof document !== "undefined") (() => {
 	}
 
 	weatherTestButton.addEventListener("click", testWeather);
+	$("[data-moisture-enabled]").addEventListener("change", async event => {
+		const checkbox = event.currentTarget;
+		const enabled = checkbox.checked;
+		await action(checkbox, async () => {
+			try {
+				await request("/api/settings/config", json({ moisture: { enabled } }));
+			} catch (error) {
+				checkbox.checked = !enabled;
+				throw error;
+			}
+			state.config.moisture = { enabled };
+			renderMoistureZones();
+			await loadZones();
+			notify(t("saveOk"));
+		});
+	});
 	weatherSaveButton.addEventListener("click", saveWeather);
 	zoneNamesSaveButton.addEventListener("click", saveZoneNames);
 	$("[data-add-zone]").addEventListener("click", () => {

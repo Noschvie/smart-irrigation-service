@@ -11,6 +11,19 @@ backend) used [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- Bodenfeuchte kann global in den Viewer-Einstellungen oder ueber
+  `GET/POST /api/settings/config` (`moisture.enabled`) abgeschaltet werden.
+  Standard ist weiterhin `true`, auch fuer bestehende Installationen und alte
+  Backups. Bei `false` entfallen Feuchte-Automatik und MQTT-Feuchteabos;
+  eingehende Messungen werden verworfen und `POST /api/mqtt/test` antwortet
+  mit HTTP 409. Der Daily-Check bewaessert aktive Einzelzonen ohne
+  Feuchtepruefung und E-06-Hinweis mit saisonal angepasster Standarddauer;
+  Wetter- und Wintersperre gelten weiterhin. Zonen behalten ihre Feuchtefelder
+  und erhalten `moisture_status: disabled`; Messwerte und Zoneneinstellungen
+  bleiben gespeichert. Dashboard, Wall-Panel, Einrichtung und MQTT-Hilfe
+  blenden die Feuchteanzeigen bei deaktivierter Option aus.
+
 ## [v2026.12.13] - 2026-12-13
 
 ### Added

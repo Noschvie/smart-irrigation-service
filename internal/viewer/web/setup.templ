@@ -142,10 +142,15 @@ templ SetupPage(meta PageMeta) {
 			</div>
 			<div class="setup-tab-panel" role="tabpanel" id="setup-panel-sensors" aria-labelledby="setup-tab-sensors" data-setup-panel="sensors" hidden>
 				<section class="panel">
+					<h2>{ i18n.Text(ctx, "setup.moisture") }</h2>
+					<p class="field-hint">{ i18n.Text(ctx, "setup.moisture_enabled_hint") }</p>
+					<label class="setup-check"><input type="checkbox" data-moisture-enabled disabled/> { i18n.Text(ctx, "setup.moisture_enabled") }</label>
+				</section>
+				<section class="panel">
 					<h2>{ i18n.Text(ctx, "setup.mqtt") }</h2>
 					<p data-mqtt-status>{ i18n.Text(ctx, "setup.loading") }</p>
 					<p class="field-hint">{ i18n.Text(ctx, "setup.mqtt_env_only") }</p>
-					<div data-moisture-zones></div>
+					<div data-moisture-zones hidden></div>
 				</section>
 			</div>
 			<div class="setup-tab-panel" role="tabpanel" id="setup-panel-irrigation" aria-labelledby="setup-tab-irrigation" data-setup-panel="irrigation" hidden>

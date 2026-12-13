@@ -351,7 +351,7 @@ func (s *Service) dailyCheckZones(ctx context.Context, res *DailyCheckResult, ge
 	if err != nil {
 		return err
 	}
-	plan := DailyCheckZones(zones, factor, s.now(), s.maxAge())
+	plan := dailyCheckZonesPlan(zones, factor, s.now(), s.maxAge(), s.moistureEnabled())
 	water := plan.Watered()
 	if len(water) > 0 {
 		if skip, _ := s.weatherSkip(ctx); skip {
@@ -427,6 +427,7 @@ func (s *Service) dailyCheckZones(ctx context.Context, res *DailyCheckResult, ge
 
 // ErrNothingToWater: the automation found no zone to water.
 var ErrNothingToWater = errors.New("keine Zone zu bewässern")
+var ErrMoistureDisabled = errors.New("Bodenfeuchte ist deaktiviert")
 
 // MoistureRun runs the moisture automation now (every six hours from the
 // scheduler): the enabled zones with auto_water_enabled whose valid
@@ -434,6 +435,9 @@ var ErrNothingToWater = errors.New("keine Zone zu bewässern")
 // run (5 seconds between zones), with the decided duration adjusted to the
 // season. Not under the winter lock or if the weather forbids watering.
 func (s *Service) MoistureRun(ctx context.Context) (Plan, string, error) {
+	if !s.moistureEnabled() {
+		return Plan{}, "", ErrMoistureDisabled
+	}
 	log := s.logger().With("automation", "moisture")
 	gen := s.Runner.StopGeneration()
 	zones, err := s.Store.EnabledZones(ctx)
