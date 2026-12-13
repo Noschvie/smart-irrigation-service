@@ -26,7 +26,7 @@ Usage:
   python3 tools/prepare-probe.py --db volumes/data/irrigation.db \\
       --config volumes/config/config.json --out /srv/irrigation-probe [--bridge]
 
-Afterwards (as root): chown -R 10001:10001 OUT/data OUT/config
+Afterwards (as root): chown -R 1000:1000 OUT/data OUT/config
 """
 
 import argparse
@@ -144,7 +144,7 @@ def main() -> None:
     print(f"  Loxone -> {PROBE_LOXONE_HOST}, MQTT -> {PROBE_BROKER}"
           + (" (Bridge vom produktiven Broker, nur empfangen)" if args.bridge else ""))
     print("Weiter (als root):")
-    print(f"  chown -R 10001:10001 {args.out}/data {args.out}/config")
+    print(f"  chown -R 1000:1000 {args.out}/data {args.out}/config")
     print(f"  PROBE_DIR={args.out} docker compose -f deploy/probe/compose.yaml up -d --build")
 
 

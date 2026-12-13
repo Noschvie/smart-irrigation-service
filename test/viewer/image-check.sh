@@ -79,6 +79,9 @@ user=$(docker image inspect -f '{{.Config.User}}' "$image")
 case "$user" in
   "" | root | 0 | 0:* | root:*) echo "image runs as root ('$user')" >&2; exit 1 ;;
 esac
+if [ "$user" != "1000:1000" ]; then
+  echo "image user is '$user', expected '1000:1000'" >&2; exit 1
+fi
 
 log "no start without Keycloak configuration"
 if run "$image" > refused.log 2>&1; then

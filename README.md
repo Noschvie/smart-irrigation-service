@@ -46,7 +46,7 @@ viewer. New installations do not need a `config.json`.
 ### 2. Start the service
 
 ```bash
-sudo chown -R 10001:10001 volumes/data volumes/config
+sudo chown -R 1000:1000 volumes/data volumes/config   # USER_ID:GROUP_ID, default 1000
 cp .env.example .env
 # Configure Keycloak, HTTPS callback and host bindings in .env first.
 docker compose --profile viewer up -d

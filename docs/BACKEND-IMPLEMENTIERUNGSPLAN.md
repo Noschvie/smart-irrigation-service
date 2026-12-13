@@ -570,7 +570,8 @@ Abnahme und Bewaehrung.
      `/config`). Rueckfall und erneute Umstellung tauschen nur das Image;
      Daten der Go-Zeit bleiben beim Rueckfall erhalten.
   2. Vor jedem Start des Go-Backends nach einem Node-Lauf gehen beide
-     Verzeichnisse an den Benutzer 10001 (`chown -R`); das Image bleibt
+     Verzeichnisse an den Benutzer des Containers (`chown -R`, seit #97
+     1000:1000, vorher 10001); das Image bleibt
      ohne Root-Rechte, das Node-Backend (root) arbeitet weiter darauf.
   3. `docker-compose.yml` im Repository startet ab jetzt das Go-Image
      (`latest`, mit `IRRIGATION_IMAGE_TAG` festzuhalten);

@@ -544,7 +544,7 @@ Zusammenfassung des Workflow-Laufs pinnen oder beide Dienste ueber
 
 Jedes gepushte Viewer-Image wird auf beiden Plattformen gestartet (arm64
 emuliert mit QEMU) und mit `test/viewer/image-check.sh` geprueft:
-Architektur, Version, Benutzer ohne Root, kein Start ohne Keycloak-Issuer
+Architektur, Version, Benutzer `1000:1000` (ohne Root, #97), kein Start ohne Keycloak-Issuer
 oder mit einer Callback-URL ausserhalb von `BASE_PATH`, Start mit
 read-only Dateisystem gegen eine simulierte Keycloak-Gegenstelle,
 `/healthz` im Root und unter `BASE_PATH`, Weiterleitung anonymer Aufrufe ueber
@@ -595,6 +595,7 @@ docker compose --profile viewer up -d
 | Variable in `.env` | Standard | Bedeutung |
 |---|---|---|
 | `IRRIGATION_IMAGE_TAG` | `latest` | Tag beider Images (gleiche Version) |
+| `USER_ID`, `GROUP_ID` | `1000` | Benutzer und Gruppe beider Container (#97); `volumes/data` und `volumes/config` muessen ihnen gehoeren |
 | `IRRIGATION_LAN_ADDR` | `0.0.0.0` | Hostadresse fuer Port 8030 (REST, **ohne Anmeldung**); auf die LAN-Adresse des Hosts setzen |
 | `IRRIGATION_WS_HOST_ADDR` | `0.0.0.0` | Hostadresse fuer den Backend-WebSocket 3001; mit Viewer `127.0.0.1` |
 | `IRRIGATION_VIEWER_HOST_ADDR` | `127.0.0.1` | Hostadresse des Viewers fuer den Reverse-Proxy |

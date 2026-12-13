@@ -36,6 +36,25 @@ backend) used [Semantic Versioning](https://semver.org/).
   Historieneintrag `skipped`. Eine als aktiv gespeicherte Altzone blockiert
   weitere Starts, bis sie auf Loxone oder Tasmota umgestellt und gestoppt
   wurde. Die MQTT-Verbindung fuer Tasmota, Sensoren und Status bleibt (#88).
+- **Breaking (Images):** Backend und Viewer laufen jetzt als Benutzer und
+  Gruppe `1000:1000` (bisher Backend 10001, Viewer distroless `nonroot`
+  65532), wie die anderen Container-Apps; `docker-compose.yml` setzt
+  `user: "${USER_ID:-1000}:${GROUP_ID:-1000}"` fuer beide Services, Vorlage in
+  `.env.example` (#97). Release- und Image-Pruefung erwarten `1000:1000`.
+  Zusammen mit der Umbenennung der Services (#96) auf bestehenden Hosts:
+  1. `docker compose --profile viewer down` (vor dem Austausch der
+     Compose-Datei),
+  2. `sudo chown -R 1000:1000 volumes/data volumes/config` (bzw. die Werte
+     aus `USER_ID`/`GROUP_ID`); sonst startet das Backend nicht
+     ("unable to open database file" bzw. "attempt to write a readonly
+     database" im Log),
+  3. neue `docker-compose.yml` uebernehmen und in einer
+     `docker-compose.override.yml` die Service-Schluessel auf
+     `smart-irrigation` und `smart-irrigation-viewer` umbenennen,
+  4. `docker compose --profile viewer up -d`, danach `docker compose ps`
+     (beide `healthy`) und `docker exec smart-irrigation id`.
+  Rueckfall auf ein aelteres Image mit der neuen Compose-Datei: kein
+  weiterer Schritt, `user:` gilt auch fuer aeltere Images.
 - **Breaking (Compose):** Die Services in `docker-compose.yml` heissen jetzt
   wie ihre Container und Syslog-Tags: `smart-irrigation` (bisher
   `smartirrigation`) und `smart-irrigation-viewer` (bisher `viewer`). Das

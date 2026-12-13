@@ -5,8 +5,9 @@
 #   ./volumes/data    database          (Node: /app/data,   Go: /data)
 #   ./volumes/config  config.json       (Node: /app/config, Go: /config)
 # Before every start of the Go backend after the Node backend ran on these
-# directories, hand them to the user of the image (docs/UMSTELLUNG.md):
-#   sudo chown -R 10001:10001 volumes/data volumes/config
+# directories, and after a change of USER_ID/GROUP_ID, hand them to the
+# user of the containers (docs/UMSTELLUNG.md; default 1000:1000, #97):
+#   sudo chown -R 1000:1000 volumes/data volumes/config
 # The retired Node backend is available only in the repository history.
 #
 # docker compose up -d
@@ -28,6 +29,8 @@ services:
   smart-irrigation:
     container_name: smart-irrigation
     image: ghcr.io/noschvie/smart-irrigation-service:${IRRIGATION_IMAGE_TAG:-latest}
+    # Non-root user; volumes/data and volumes/config must belong to it.
+    user: "${USER_ID:-1000}:${GROUP_ID:-1000}"
     restart: unless-stopped
     read_only: true
     environment:
@@ -68,6 +71,7 @@ services:
   smart-irrigation-viewer:
     container_name: smart-irrigation-viewer
     image: ghcr.io/noschvie/smart-irrigation-viewer:${IRRIGATION_IMAGE_TAG:-latest}
+    user: "${USER_ID:-1000}:${GROUP_ID:-1000}"
     profiles: [viewer]
     restart: unless-stopped
     read_only: true

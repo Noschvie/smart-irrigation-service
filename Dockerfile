@@ -32,11 +32,13 @@ LABEL org.opencontainers.image.version="${VERSION}"
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates tzdata \
  && rm -rf /var/lib/apt/lists/* \
- && groupadd -g 10001 irrigation \
- && useradd -u 10001 -g irrigation -M -s /usr/sbin/nologin irrigation \
- && mkdir /data && chown 10001:10001 /data
+ && groupadd -g 1000 irrigation \
+ && useradd -u 1000 -g irrigation -M -s /usr/sbin/nologin irrigation \
+ && mkdir /data && chown 1000:1000 /data
 COPY --from=build /out/irrigationd /usr/local/bin/
-USER 10001:10001
+# UID/GID 1000 like the other container apps (#97); Compose can override
+# it with user: "${USER_ID:-1000}:${GROUP_ID:-1000}".
+USER 1000:1000
 ENV IRRIGATION_LISTEN_ADDR=:3000 \
     IRRIGATION_WS_PORT=3001 \
     IRRIGATION_DB_PATH=/data/irrigation.db \
