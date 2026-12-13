@@ -11,7 +11,7 @@ Anleitung fuer Schritt 9 des
 [Backend-Implementierungsplans](BACKEND-IMPLEMENTIERUNGSPLAN.md) (Abschnitt
 5.9, Issue [#20](https://github.com/Noschvie/smart-irrigation-service/issues/20)):
 Probelauf, Umstellung, Rueckfall und Abnahme. Das Go-Backend selbst
-beschreibt [GO-BACKEND.md](GO-BACKEND.md).
+beschreibt [BACKEND.md](BACKEND.md).
 
 Grundsatz: Zwei Backends steuern nie gleichzeitig dieselben Ventile. Die
 Paritaet wird mit der API-Konformitaetssuite, dem automatischen
@@ -58,7 +58,7 @@ readonly database" im Log). Das Node-Backend liest und schreibt die Dateien
 danach weiterhin, da es als `root` laeuft.
 
 **Betriebsparameter.** Die Umgebungsvariablen des Node-Backends entsprechen
-diesen des Go-Backends (vollstaendige Liste in GO-BACKEND.md):
+diesen des Go-Backends (vollstaendige Liste in BACKEND.md):
 
 | Node | Go | Hinweis |
 |---|---|---|
@@ -71,7 +71,7 @@ diesen des Go-Backends (vollstaendige Liste in GO-BACKEND.md):
 
 Ports, Pfade der REST-API, WebSocket, alte Web-GUI und Wall-Panel bleiben
 gleich; Loxone-Bausteine, MQTT-Automationen und Lesezeichen brauchen keine
-Aenderung. Das Verhalten aendert sich nur dort, wo GO-BACKEND.md im
+Aenderung. Das Verhalten aendert sich nur dort, wo BACKEND.md im
 Abschnitt "Abweichungen zum Node-Backend" eine entschiedene Korrektur nennt
 (etwa HTTP 502 bei einem Schaltfehler statt `success:true`).
 
@@ -154,7 +154,7 @@ Daily-Check:
   Backend gemacht hat.
 - Fehler im Log: `docker compose -f deploy/probe/compose.yaml logs irrigationd | grep '"level":"ERROR"'`.
 
-Jede Abweichung muss einer Zeile in GO-BACKEND.md ("Abweichungen zum
+Jede Abweichung muss einer Zeile in BACKEND.md ("Abweichungen zum
 Node-Backend") entsprechen, etwa die Feuchte-Automatik nur fuer aktivierte
 Zonen oder der Saisonfaktor 0 % im Daily-Check. Eine andere Abweichung ist ein
 Portierungsfehler und wird vor der Umstellung behoben. Ergebnis des

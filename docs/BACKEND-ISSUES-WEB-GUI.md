@@ -79,7 +79,7 @@ derzeit eine separate Aktion und nicht automatisch ein globaler Stopp.
 **Umsetzung im Go-Backend:** Der Einzelstopp bricht den ganzen zugehoerigen
 Lauf ab (E-04); die Wintersperre bleibt eine eigene Einstellung. Verhalten je
 Lage, Bedeutung der Zaehler und zugehoerige Tests stehen in
-[GO-BACKEND.md](GO-BACKEND.md), Abschnitt Ablaufsteuerung, "Globalstopp im
+[BACKEND.md](BACKEND.md), Abschnitt Ablaufsteuerung, "Globalstopp im
 Detail".
 
 **Belege:** [operations.js](https://github.com/Noschvie/smart-irrigation-service/blob/2968276/src/routes/operations.js),
@@ -119,7 +119,7 @@ erreichen die Clients als WebSocket-Ereignis `zone_error`, `GET /api/zones`
 zeigt den Ventilzustand in `valve_state`, MQTT- und WebSocket-Status werden
 nur fuer bekannte Zustaende gesendet, und der Daily-Check weist Fehler je
 Zone aus. Wo welcher Fehler ankommt und welche Tests das belegen, steht in
-[GO-BACKEND.md](GO-BACKEND.md), Abschnitt Ablaufsteuerung, "Schaltfehler im
+[BACKEND.md](BACKEND.md), Abschnitt Ablaufsteuerung, "Schaltfehler im
 Detail".
 
 **Belege:** [zone-control.js](https://github.com/Noschvie/smart-irrigation-service/blob/2968276/src/services/zone-control.js),
@@ -306,7 +306,7 @@ Voraussetzung fuer die grundsaetzliche Portierung.
 von `forecast.daily` mit Zeitraum, Abdeckung und Verfuegbarkeit; fehlende
 Werte sind `null`. Fuer Kalendertage gibt es
 `dailyForecast[].precipitationProbabilityMax`. `daily` behaelt seine
-Legacy-Semantik. Einzelheiten in [GO-BACKEND.md](GO-BACKEND.md),
+Legacy-Semantik. Einzelheiten in [BACKEND.md](BACKEND.md),
 "Regenwahrscheinlichkeiten im Detail".
 
 ## BE-10: Effektive Scheduler-Zeitzonen fuer die GUI bereitstellen
@@ -334,7 +334,7 @@ Browser-/Serverzeitzone falsch darstellen.
 der Lesezugriff aendert weder diese Entscheidung noch die in Schritt 5.6
 beschlossenen DST-Regeln. Er liefert keine Laufbestaetigung.
 Vertrag und Grenzfaelle stehen in [API.md](API.md), die Umsetzung und
-zugehoerigen Tests in [GO-BACKEND.md](GO-BACKEND.md), Abschnitt Scheduler.
+zugehoerigen Tests in [BACKEND.md](BACKEND.md), Abschnitt Scheduler.
 Die eingefrorene Node-Version bleibt unveraendert.
 
 **Belege:** [constants.js](https://github.com/Noschvie/smart-irrigation-service/blob/2968276/src/config/constants.js),
@@ -368,7 +368,7 @@ aktive Laeufe enden `interrupted`, keine Fortsetzung. BE-01 ist mit PR #37
 erfuellt. Additive Endpunkte `/api/runs` und `/api/runs/{id}` sowie `run_id`
 in Sequenz-/manuellen Zeitplanstartantworten, ohne Aenderung bestehender
 Events. Vertragsdetails und Bestaetigungssemantik:
-[GO-BACKEND.md](GO-BACKEND.md), "Laufstatus und Ergebnis".
+[BACKEND.md](BACKEND.md), "Laufstatus und Ergebnis".
 
 **Belege:** [sequences.js (Route)](https://github.com/Noschvie/smart-irrigation-service/blob/2968276/src/routes/sequences.js),
 [sequences.js (Service)](https://github.com/Noschvie/smart-irrigation-service/blob/2968276/src/services/sequences.js),
@@ -406,7 +406,7 @@ zwei Stunden) und `outageGraceMinutes`. Bestehende Felder und ihre
 Bedeutung bleiben; der Grund widerspricht `automaticIrrigation` nie. Die
 Wintersperre bleibt getrennt (`GET /api/settings/winter-mode`) und aendert
 den Wetterstatus nicht. Vertrag, Grenzen und Tests:
-[GO-BACKEND.md](GO-BACKEND.md), "Gruende der Wettersperre"; Node-Abweichung
+[BACKEND.md](BACKEND.md), "Gruende der Wettersperre"; Node-Abweichung
 `BE-12-WEATHER-REASON`. Die eingefrorene Node-Version bleibt unveraendert.
 
 **Beleg:** [weather.js](https://github.com/Noschvie/smart-irrigation-service/blob/2968276/src/services/weather.js),

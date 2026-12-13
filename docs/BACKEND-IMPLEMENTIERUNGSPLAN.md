@@ -334,7 +334,7 @@ nachtraeglich zu korrigieren.
   `error` je Zone; die alte Web-GUI wertet den Zonen-Stopp aus.
   API-Konformitaetstests fuer Stopp-, Interlock-, Tasmota- und
   MQTT-Fehler, Globalstopp mit `failed_zones` und `zone_error`. Einzelheiten
-  in [GO-BACKEND.md](GO-BACKEND.md), "Schaltfehler im Detail".
+  in [BACKEND.md](BACKEND.md), "Schaltfehler im Detail".
 
 **Unit-Tests:** Interlock mit fehlschlagendem Abschalten, Stopp waehrend Start,
 Laufzeit, Zwischenpause und Daily-Check-Wartezeit, Mehrfachstart, Timeout und
@@ -396,7 +396,7 @@ zugehoerigen API-Konformitaetstests erfuellt sind.
   `internal/irrigation`. Der BE-06-Akzeptanztest des Daily-Checks
   (`TestTimingDailyCheckSeasonZero`) gehoert hierher. Sommer-/Winterzeit:
   fehlende Uhrzeit eine Stunde spaeter, doppelte Uhrzeit einmal; verpasste
-  Termine werden nicht nachgeholt. Details in [GO-BACKEND.md](GO-BACKEND.md).
+  Termine werden nicht nachgeholt. Details in [BACKEND.md](BACKEND.md).
 - Entschieden (2026-12-08, im Review von #34 angenommen):
   1. Sommer-/Winterzeit: Eine Uhrzeit, die es bei der Umstellung auf
      Sommerzeit nicht gibt (Ende Maerz fehlt 02:00 bis 02:59), laeuft eine
@@ -442,7 +442,7 @@ Zeit wie im Node-Backend ausloesen.
   `IRRIGATION_DATABASE_RESET`. Die gesamte Suite laeuft in CI gegen das
   Go-Backend, `go-tests.txt` entfaellt; die OpenAPI-Pruefung verlangt fuer
   Go jede Operation (`--require-all`). Details in
-  [GO-BACKEND.md](GO-BACKEND.md), Abschnitt "Restliche Routen".
+  [BACKEND.md](BACKEND.md), Abschnitt "Restliche Routen".
 - Festlegungen (2026-12-08, mit dem Merge von #35 angenommen):
   1. Statische Seiten (alte GUI, Wall-Panel, Icons, Swagger UI) werden wie
      im Node-Backend ausgeliefert, in das Programm eingebettet; keine
@@ -478,7 +478,7 @@ und jede Abweichung zum Node-Backend einem entschiedenen BE-Item zugeordnet ist.
   OpenWeatherMap ruft mindestens drei Tage ab und bildet drei echte
   Fenster, die Bestandswerte kommen weiter nur aus dem konfigurierten
   Zeitraum. `daily` und die wetterbedingte Sperre bleiben unveraendert.
-  Einzelheiten und Begruendungen in [GO-BACKEND.md](GO-BACKEND.md),
+  Einzelheiten und Begruendungen in [BACKEND.md](BACKEND.md),
   "Regenwahrscheinlichkeiten im Detail".
 - Effektive Zeitzonen fuer Wochenzeitplaene und Daily-Check lesbar machen
   (BE-10). Umgesetzt: `GET /api/scheduler/timezones` mit getrennten
@@ -487,7 +487,7 @@ und jede Abweichung zum Node-Backend einem entschiedenen BE-Item zugeordnet ist.
   Tests decken getrennte/unbekannte Zonen, Server-/Browserzeit, Sommer-/
   Winterzeit und unveraenderte Jobs/Termine nach dem Abruf ab; Node-
   Abweichung BE-10-SCHEDULER-TIMEZONES. Einzelheiten in
-  [GO-BACKEND.md](GO-BACKEND.md), "Zeitzonen-Lesezugriff" (PR #40).
+  [BACKEND.md](BACKEND.md), "Zeitzonen-Lesezugriff" (PR #40).
 - Laufstatus und Ergebnis aus der Laufregistrierung des Ablaufsteuerers
   bereitstellen, in SQLite gespeichert und nach WebSocket-Reconnect und
   Neustart abrufbar (BE-11, E-09). Umgesetzt: `GET /api/runs` und
@@ -499,7 +499,7 @@ und jede Abweichung zum Node-Backend einem entschiedenen BE-Item zugeordnet ist.
   getrennt; ON-/OFF-Feedback und `device_confirmed` verhindern, dass ein
   Software-Abschluss als physisch bestaetigter Erfolg gilt. Unit-/API- und
   Konformitaetstests sowie OpenAPI/GUI-Spezifikation ergaenzt; Bestands-
-  Events unveraendert. Einzelheiten in [GO-BACKEND.md](GO-BACKEND.md),
+  Events unveraendert. Einzelheiten in [BACKEND.md](BACKEND.md),
   "Laufstatus und Ergebnis"; Node-Abweichung `BE-11-RUNS`.
 - Strukturierten Grund fuer wetterbedingte Sperren ergaenzen (BE-12).
   Umgesetzt: additives Objekt `restriction` in `GET /api/weather/status`
@@ -508,7 +508,7 @@ und jede Abweichung zum Node-Backend einem entschiedenen BE-Item zugeordnet ist.
   Einstellungen und unvollstaendige Einrichtung sind unterscheidbar.
   Bestehende Felder und das Verhalten der Automatik bleiben; die
   Wintersperre bleibt getrennt. Grenzwerte und Zweistundenfrist sind
-  getestet. Einzelheiten in [GO-BACKEND.md](GO-BACKEND.md), "Gruende der
+  getestet. Einzelheiten in [BACKEND.md](BACKEND.md), "Gruende der
   Wettersperre"; Node-Abweichung `BE-12-WEATHER-REASON`; PR
   [#42](https://github.com/Noschvie/smart-irrigation-service/pull/42).
   Damit sind alle BE-Items von Schritt 8 umgesetzt.
@@ -587,7 +587,7 @@ Abnahme und Bewaehrung.
   5. Probelauf mindestens drei Tage mit je einem Zeitplanlauf und einem
      Daily-Check, gegen simulierte Geraete, mit echtem Wetter und den
      Sensorwerten des produktiven Brokers ueber eine nur empfangende
-     Bridge; jede Abweichung im Laufvergleich muss in GO-BACKEND.md
+     Bridge; jede Abweichung im Laufvergleich muss in BACKEND.md
      stehen, sonst wird sie vor der Umstellung behoben.
   6. Die Umstellung wartet nicht auf den neuen Viewer: Alte Web-GUI und
      Wall-Panel liefert das Go-Backend selbst aus (Schritt 7).

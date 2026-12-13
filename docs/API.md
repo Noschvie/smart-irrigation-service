@@ -66,7 +66,7 @@ a time zone.
 The Go backend already uses `IRRIGATION_TIMEZONE` for both fields (E-08,
 default `Europe/Vienna`). This endpoint does not change that configuration or
 the existing DST rules: in Vienna a missing 02:30 becomes 03:30 and a repeated
-02:30 is due only at its first occurrence. See [GO-BACKEND.md](GO-BACKEND.md).
+02:30 is due only at its first occurrence. See [BACKEND.md](BACKEND.md).
 An IANA identifier describes summer and winter offsets; a current offset alone
 cannot describe a future date.
 

@@ -165,7 +165,7 @@ naechste Ausfuehrung und keine Bestaetigung einer Bewaesserung.
 Der Viewer muss Wochenzeit und Wochentage in `weekly_schedules`,
 die Daily-Check-Uhrzeit in `daily_check` interpretieren, bevor ein
 geplanter Termin in Browserzeit dargestellt werden kann. Dabei gelten die
-bestehenden DST-Regeln aus [GO-BACKEND.md](GO-BACKEND.md).
+bestehenden DST-Regeln aus [BACKEND.md](BACKEND.md).
 Bei `null`, 404 (eingefrorenes Node-Backend) oder Abruffehler bleibt die
 Zeitzone unbekannt; keine stillschweigende Annahme der Browser-/Serverzone
 und keine als sicher ausgegebene naechste Ausfuehrung.
@@ -770,7 +770,7 @@ Zonen); `zonesWatered` im Bericht ist kein physischer Erfolgsnachweis.
 Fuer Fortschritt pollen und nach WebSocket-Reconnect `/api/runs` neu laden.
 Die bestehenden `zone_update`-/`moisture_update`-Events bleiben unveraendert
 und werden nicht durch diesen Snapshot ersetzt. Vollstaendige Semantik:
-[GO-BACKEND.md](GO-BACKEND.md), "Laufstatus und Ergebnis".
+[BACKEND.md](BACKEND.md), "Laufstatus und Ergebnis".
 
 ## 8. Live-Daten und Aktualisierungszyklen
 
@@ -873,7 +873,7 @@ Das Go-Backend liefert additiv `restriction` (BE-12): `reason`
 oder kuenftige Laeufe und zeigt die Wintersperre aus
 `GET /api/settings/winter-mode` getrennt an. Fehlt `restriction` (Node),
 zeigt sie nur den bisherigen Status ohne genaueren Grund. Vertrag:
-[GO-BACKEND.md](GO-BACKEND.md), "Gruende der Wettersperre".
+[BACKEND.md](BACKEND.md), "Gruende der Wettersperre".
 
 Der separate feuchtigkeitsbasierte Auto-Watering-Cron laeuft alle sechs Stunden
 (`0 */6 * * *`), nicht alle fuenf Minuten. Er verwendet den optimalen Zielwert
