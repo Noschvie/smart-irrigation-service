@@ -32,6 +32,7 @@ import (
 	// The distroless image has no time zone database.
 	_ "time/tzdata"
 
+	"github.com/Noschvie/smart-irrigation-service/internal/logsplit"
 	"github.com/Noschvie/smart-irrigation-service/internal/viewer/auth"
 	"github.com/Noschvie/smart-irrigation-service/internal/viewer/config"
 	"github.com/Noschvie/smart-irrigation-service/internal/viewer/web"
@@ -60,9 +61,10 @@ func main() {
 }
 
 func run() error {
-	// JSON on stdout from the first line on, also for configuration errors.
+	// JSON from the first line on, also for configuration errors: ERROR and
+	// above on stderr, the rest on stdout (#95).
 	level := new(slog.LevelVar)
-	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: level}))
+	logger := slog.New(logsplit.NewJSONHandler(os.Stdout, os.Stderr, &slog.HandlerOptions{Level: level}))
 	slog.SetDefault(logger)
 
 	cfg, err := config.FromEnvironment()

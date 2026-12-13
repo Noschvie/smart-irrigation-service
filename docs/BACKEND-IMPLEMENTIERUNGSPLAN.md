@@ -82,7 +82,8 @@ Irrigation andere Anforderungen hat; sie sind in der rechten Spalte genannt.
 
 ### 3.1 Logging ueber den phylax-syslog-service
 
-Wie bei PMSS schreibt das Backend mit `log/slog` als JSON auf stdout. Docker
+Wie bei PMSS schreibt das Backend mit `log/slog` als JSON auf stdout, Meldungen
+ab `ERROR` auf stderr (siehe Severity unten, #95). Docker
 leitet die Ausgabe ueber den `syslog`-Logging-Treiber per UDP an den
 phylax-syslog-service weiter, der sie pro Host in Dateien ablegt, rotiert und
 optional in seiner Nachrichtendatenbank fuer den Syslog Viewer speichert:
@@ -157,15 +158,26 @@ Container des Hosts, erfordert einen Neustart des Docker-Daemons
 Eine Angabe `logging:` in Compose hat Vorrang vor `daemon.json`.
 
 **Severity:** Der Syslog-Treiber kennt nur zwei Stufen: Zeilen auf stdout
-kommen als `info` (6) an, Zeilen auf stderr als `err` (3). Backend und Viewer
-schreiben ihr `slog`-JSON vollstaendig auf stdout (`cmd/irrigationd`,
-`cmd/viewer`). Im phylax-syslog-service steht deshalb heute jede Meldung auf
-`info`, auch `level":"ERROR"`; nur Go-Laufzeitfehler (`panic`) gehen auf
-stderr und kommen als `err` an. Der Filter "errors or worse" des Syslog
-Viewers zeigt Fehler des Backends damit nicht. Die feinere Stufe steht nur im
-JSON-Feld `level` der Nachricht. Eine Aufteilung (`WARN` und hoeher auf
-stderr, Rest auf stdout) ist vorgeschlagen, aber noch nicht entschieden;
-`warning` (4) ist ueber den Docker-Treiber auch dann nicht erreichbar.
+kommen als `info` (6) an, Zeilen auf stderr als `err` (3). Festgelegt vom
+Product Owner (2026-12-13, #95): Backend und Viewer schreiben `slog`-Meldungen
+ab `ERROR` auf stderr, `DEBUG`, `INFO` und `WARN` auf stdout (Paket
+`internal/logsplit`). Im phylax-syslog-service kommen damit nur echte Fehler
+als `err` an, und der Filter "errors or worse" des Syslog Viewers zeigt sie.
+Warnungen bleiben bewusst `info`, damit voruebergehende Probleme (etwa ein
+MQTT-Reconnect) die Fehlerzahl nicht aufblaehen; `warning` (4) ist ueber den
+Docker-Treiber ohnehin nicht erreichbar. Die genaue Stufe steht weiterhin im
+JSON-Feld `level`. Go-Laufzeitfehler (`panic`) gehen ebenfalls auf stderr.
+Pruefen im phylax-syslog-service:
+
+```sql
+SELECT tag, severity, count(*) FROM messages
+WHERE hostname = '<docker-host>'
+  AND tag IN ('smart-irrigation', 'smart-irrigation-viewer')
+GROUP BY tag, severity;
+```
+
+Erwartet: `6` fuer normale Meldungen und Warnungen, `3` nur fuer Fehler.
+`docker logs` zeigt beide Stroeme zusammen.
 
 **Folge fuer `GET /api/logs`:** Der Endpunkt gehoert zur API-Spezifikation
 (GUI-Spezifikation 6.2) und bleibt erhalten. Er liefert weiterhin formatierte
