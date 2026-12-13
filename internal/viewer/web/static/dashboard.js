@@ -217,7 +217,10 @@
 		renderZones();
 		try {
 			const zones = await request("/api/zones");
-			if (!Array.isArray(zones)) throw new Error(labels.error);
+			if (!Array.isArray(zones)) {
+				if (!ended) markRequestFailure(labels.error);
+				return;
+			}
 			state.zones = zones;
 			for (const event of zoneEvents) if (event.sequence > startedAt) applyZoneEvent(event.message);
 			zoneEvents.length = 0;

@@ -459,6 +459,16 @@ test("live zone events update by ID; a closed connection reconnects after 5 s wi
 	assert.notEqual(sockets.at(-1), socket);
 });
 
+test("invalid zone responses show an error", async () => {
+	const { nodes } = setup({ routes: {
+		"GET /api/zones": () => response({ zones: [] }),
+	} });
+	await settle();
+	assert.match(nodes.get("[data-feedback]").className, /is-error/);
+	assert.equal(nodes.get('[data-status="rest"]').textContent, "Unavailable");
+	assert.equal(nodes.get("[data-zone-list]").attributes["aria-busy"], "false");
+});
+
 test("disabled moisture is hidden even for a queued moisture event", async () => {
 	const { nodes, sockets } = setup({ routes: {
 		"GET /api/zones": () => response([{ id: 7, name: "Bed", is_active: 0, moisture: 42, moisture_status: "disabled" }]),
