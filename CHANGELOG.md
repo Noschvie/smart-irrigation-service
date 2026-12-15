@@ -36,6 +36,14 @@ backend) used [Semantic Versioning](https://semver.org/).
   bieten Stopp an. Admins erhalten Anzahl und Link zur Zonenverwaltung. Diese und
   die Planungseditoren zeigen weiterhin alle Zonen.
 
+### Fixed
+- Wall-Panel: In schmalen Karten (iPad quer mit vier Karten) brechen
+  Temperaturen der Tagesprognose nicht mehr mitten im Wert um und
+  ueberlappen den Niederschlag nicht mehr; Niederschlag und Wind stehen dort
+  untereinander, breite Karten behalten eine Zeile pro Tag. Uhrzeit mit
+  Wochentag der naechsten Zeitplaene, Stundenzeiten, Mengen und Feuchtewerte
+  bleiben einzeilig.
+
 ## [v2026.12.13] - 2026-12-13
 
 ### Added

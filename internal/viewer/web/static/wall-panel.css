@@ -271,6 +271,8 @@ footer {
   min-height: 0;
   min-width: 0;
   max-height: calc(100vh - 280px);
+  /* Rows adapt to the card width (daily forecast), not to the viewport. */
+  container-type: inline-size;
 }
 
 @media (max-width: 1023px) {
@@ -438,7 +440,8 @@ footer {
 .h-item .h-time  {
   font-size: 0.78rem;
   color: var(--ink-2);
-  width: 32px;
+  min-width: 2rem;
+  white-space: nowrap;
   flex-shrink: 0;
   font-weight: 500;
 }
@@ -451,13 +454,14 @@ footer {
 
 .h-item .h-temp  {
   flex: 1;
-  min-width: 0;
+  white-space: nowrap;
   font-weight: 500;
   color: var(--ink);
 }
 
 .h-item .h-rain  {
   font-size: 0.78rem;
+  white-space: nowrap;
   color: var(--blue);
   width: auto;
   text-align: right;
@@ -466,6 +470,7 @@ footer {
 
 .h-item .h-wind  {
   font-size: 0.78rem;
+  white-space: nowrap;
   color: var(--ink-3);
   width: auto;
   text-align: right;
@@ -487,13 +492,31 @@ footer {
   flex: 1;
 }
 
+/* Narrow cards (iPad landscape with four cards): rain and wind are stacked
+   on the right, so temperatures never wrap or overlap. Wide cards keep one
+   line per day (container query below). */
 .d-item {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(2rem, auto) minmax(0, 1fr) auto;
+  grid-template-areas:
+    "icon date temps precip"
+    "icon date temps wind";
   align-items: center;
-  gap: 6px;
+  column-gap: 6px;
   background: var(--bg2);
   border-radius: 8px;
   padding: 5px 8px;
+}
+
+@container (min-width: 18rem) {
+  .d-item {
+    grid-template-columns: auto minmax(2rem, auto) minmax(0, 1fr) auto auto;
+    grid-template-areas: "icon date temps precip wind";
+  }
+
+  .d-item .d-temps {
+    white-space: nowrap;
+  }
 }
 
 .d-item.today {
@@ -501,49 +524,40 @@ footer {
 }
 
 .d-item .d-icon  {
+  grid-area: icon;
   font-size: 1.1rem;
-  flex-shrink: 0;
 }
 
 .d-item .d-date  {
+  grid-area: date;
   font-size: 0.78rem;
   color: var(--ink-2);
-  min-width: 2rem;
-  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .d-item .d-temps {
-  display: flex;
+  grid-area: temps;
   min-width: 0;
-  gap: 4px;
-  align-items: baseline;
-  flex: 1;
-}
-
-.d-item .d-temp-max {
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   font-weight: 500;
-}
-
-.d-item .d-temp-min {
-  font-size: 0.78rem;
-  color: var(--ink-3);
+  /* Narrow cards: break only at the spaces around "/", never in a number. */
+  overflow-wrap: normal;
 }
 
 .d-item .d-precip {
+  grid-area: precip;
   font-size: 0.78rem;
   color: var(--blue);
-  width: auto;
   text-align: right;
-  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .d-item .d-wind {
+  grid-area: wind;
   font-size: 0.78rem;
   color: var(--ink-3);
-  width: auto;
   text-align: right;
-  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 /* ─────────────────────────────────────────────────────────────────────────────
@@ -604,6 +618,7 @@ footer {
 .zone-moisture {
   color: var(--ink-3);
   font-size: 0.78rem;
+  white-space: nowrap;
 }
 
 .schedule-list {
@@ -630,19 +645,22 @@ footer {
   font-weight: 500;
   font-size: 0.78rem;
   flex-shrink: 0;
-  width: 36px;
+  min-width: 2.5rem;
+  white-space: nowrap;
 }
 
 .schedule-name {
   flex: 1;
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+  hyphens: auto;
   color: var(--ink-2);
 }
 
 .schedule-dur  {
   color: var(--ink-3);
   font-size: 0.78rem;
+  white-space: nowrap;
   flex-shrink: 0;
 }
 
