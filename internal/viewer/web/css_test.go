@@ -61,6 +61,49 @@ func TestWallPanelIpadLayoutAndTouchTargets(t *testing.T) {
 	}
 }
 
+// cssRules returns the declarations of all rules with exactly this selector.
+func cssRules(t *testing.T, css, selector string) string {
+	t.Helper()
+	var out strings.Builder
+	for _, m := range regexp.MustCompile(`(?m)^\s*`+regexp.QuoteMeta(selector)+`\s*\{([^}]*)\}`).FindAllStringSubmatch(css, -1) {
+		out.WriteString(m[1])
+	}
+	if out.Len() == 0 {
+		t.Fatalf("rule %q missing", selector)
+	}
+	return out.String()
+}
+
+// In narrow cards (iPad landscape, four cards) temperatures, times and
+// amounts must not wrap inside a value or overlap the next column.
+func TestWallPanelNarrowCardRows(t *testing.T) {
+	css := wallPanelCSS(t)
+	for selector, wants := range map[string][]string{
+		".panel":            {"container-type: inline-size;"},
+		".d-item":           {"display: grid;", `"icon date temps precip"`, `"icon date temps wind"`},
+		".d-item .d-temps":  {"grid-area: temps;", "overflow-wrap: normal;"},
+		".d-item .d-precip": {"white-space: nowrap;"},
+		".d-item .d-wind":   {"white-space: nowrap;"},
+		".h-item .h-time":   {"white-space: nowrap;"},
+		".schedule-time":    {"white-space: nowrap;", "min-width: 2.5rem;"},
+		".schedule-dur":     {"white-space: nowrap;"},
+		".zone-moisture":    {"white-space: nowrap;"},
+	} {
+		rule := cssRules(t, css, selector)
+		for _, want := range wants {
+			if !strings.Contains(rule, want) {
+				t.Errorf("%s lacks %q", selector, want)
+			}
+		}
+	}
+	if !strings.Contains(css, "@container (min-width: 18rem)") {
+		t.Error("wide cards must keep one line per day")
+	}
+	if strings.Contains(css, "width: 36px") {
+		t.Error("schedule time must not have a fixed width")
+	}
+}
+
 // Every font size in app.css is a --fs-* token (11.4: sizes are kept as
 // central tokens), so a view cannot drift from the type scale.
 func TestCSSFontSizesUseTokens(t *testing.T) {
