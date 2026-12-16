@@ -25,6 +25,9 @@ backend) used [Semantic Versioning](https://semver.org/).
   blenden die Feuchteanzeigen bei deaktivierter Option aus.
 
 ### Changed
+- Wall-Panel: Die Zeilen von „Naechste Stunden“ haben dieselbe Hoehe,
+  Schriftgroessen und Abstaende wie die Tagesprognose; in schmalen Karten
+  stehen Niederschlag und Wind ebenso untereinander.
 - Viewer: Die Zonenverwaltung hat den eigenen Reiter „Zonen“ direkt nach
   „Anlage“ (O-51). Reiter sind per URL-Fragment verlinkbar; der
   Dashboard-Hinweis fuehrt zu `#zones`. Zonen ohne Ventilzuordnung sind in
