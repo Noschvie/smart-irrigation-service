@@ -422,59 +422,67 @@ footer {
 .hourly-strip {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 5px;
   width: 100%;
   flex: 1;
 }
 
+/* Same row height, sizes and narrow-card stacking as the daily forecast. */
 .h-item {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(2rem, auto) auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "time icon temp rain"
+    "time icon temp wind";
   align-items: center;
-  gap: 6px;
+  column-gap: 6px;
   background: var(--bg2);
-  border-radius: 5px;
-  padding: 3px 7px;
-  font-size: 0.78rem;
+  border-radius: 8px;
+  padding: 5px 8px;
+}
+
+@container (min-width: 18rem) {
+  .h-item {
+    grid-template-columns: minmax(2rem, auto) auto minmax(0, 1fr) auto auto;
+    grid-template-areas: "time icon temp rain wind";
+  }
 }
 
 .h-item .h-time  {
+  grid-area: time;
   font-size: 0.78rem;
   color: var(--ink-2);
-  min-width: 2rem;
   white-space: nowrap;
-  flex-shrink: 0;
-  font-weight: 500;
 }
 
 .h-item .h-icon  {
-  font-size: 1rem;
-  line-height: 1;
-  flex-shrink: 0;
+  grid-area: icon;
+  font-size: 1.1rem;
 }
 
 .h-item .h-temp  {
-  flex: 1;
-  white-space: nowrap;
+  grid-area: temp;
+  min-width: 0;
+  font-size: 0.8125rem;
   font-weight: 500;
   color: var(--ink);
+  white-space: nowrap;
 }
 
 .h-item .h-rain  {
+  grid-area: rain;
   font-size: 0.78rem;
-  white-space: nowrap;
   color: var(--blue);
-  width: auto;
   text-align: right;
-  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .h-item .h-wind  {
+  grid-area: wind;
   font-size: 0.78rem;
-  white-space: nowrap;
   color: var(--ink-3);
-  width: auto;
   text-align: right;
-  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .h-item.next {
