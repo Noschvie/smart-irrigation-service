@@ -122,6 +122,7 @@ func NewHandler(deps Dependencies) http.Handler {
 	mux.Handle("GET /dashboard/weather-config", h.jsonAccess(h.dashboardWeatherConfig))
 	mux.Handle("GET /fragments/dashboard/zones", h.jsonAccess(h.zonesFragment))
 	mux.Handle("GET /fragments/dashboard/weather", h.jsonAccess(h.weatherFragment))
+	mux.Handle("GET /fragments/dashboard/rain", h.jsonAccess(h.rainFragment))
 	mux.HandleFunc("GET /ws", h.websocketProxy)
 	if h.SignIn != nil {
 		mux.HandleFunc("GET /auth/login", noStore(h.SignIn.Login))
@@ -202,7 +203,7 @@ func (h *handler) view(p Page) http.HandlerFunc {
 			h.render(w, r, http.StatusOK, DashboardPage(h.meta(r, i18n.Text(r.Context(), p.TitleKey()), &p, id), h.loadDashboard(r.Context(), id)))
 			return
 		case "rain":
-			h.render(w, r, http.StatusOK, RainForecastPage(h.meta(r, i18n.Text(r.Context(), p.TitleKey()), &p, id)))
+			h.render(w, r, http.StatusOK, RainForecastPage(h.meta(r, i18n.Text(r.Context(), p.TitleKey()), &p, id), h.loadRain(r.Context(), pageWait)))
 			return
 		case "sequences", "schedules":
 			h.render(w, r, http.StatusOK, PlanningPage(h.meta(r, i18n.Text(r.Context(), p.TitleKey()), &p, id), p.Key))

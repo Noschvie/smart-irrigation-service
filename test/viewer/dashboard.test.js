@@ -394,6 +394,21 @@ test("boosted navigation stops the old dashboard and starts the new one", async 
 	assert.equal(env.count(zonesPath), 2);
 });
 
+test("the rain forecast page refreshes its section on request only", async () => {
+	const rainPath = "GET /fragments/dashboard/rain";
+	const rain = (state, text) => `<section data-section="rain" data-state="${state}"><button data-weather-refresh>Refresh</button><p data-part="rain-analysis">${text}</p></section>`;
+	const env = setup({ zones: "", weather: rain("ready", "Dry"), routes: { [rainPath]: () => fragment(rain("ready", "Light rain")) } });
+	await settle();
+	env.live("message", { type: "zone_update" });
+	await settle();
+	assert.deepEqual([env.calls.length, env.intervals.size], [0, 0]);
+	env.click(env.document.querySelector("[data-weather-refresh]"));
+	await settle();
+	assert.deepEqual(env.calls.map(call => call.key), ["POST /api/weather/refresh", rainPath]);
+	assert.equal(env.part("rain-analysis").textContent, "Light rain");
+	assert.equal(env.feedback().textContent, "Weather reloaded");
+});
+
 test("a visible page after standby reloads zones and weather", async () => {
 	const env = setup();
 	await settle();

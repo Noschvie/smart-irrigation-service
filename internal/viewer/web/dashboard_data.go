@@ -116,6 +116,14 @@ func (h *handler) loadWeather(ctx context.Context, wait time.Duration) WeatherVi
 	return view
 }
 
+// loadRain reads the same weather as the dashboard for the 24-hour view.
+func (h *handler) loadRain(ctx context.Context, wait time.Duration) RainView {
+	ctx, cancel := context.WithTimeout(ctx, wait)
+	defer cancel()
+	data, err := h.weather.get(ctx)
+	return RainView{WeatherView: WeatherView{State: stateOf(err), Data: data, Loc: h.Location}, Now: h.Now().In(h.Location)}
+}
+
 // fetchWeather runs detached from any request (flight).
 func (h *handler) fetchWeather(ctx context.Context) (weatherData, error) {
 	var data weatherData
@@ -151,6 +159,10 @@ func (h *handler) zonesFragment(w http.ResponseWriter, r *http.Request) {
 
 func (h *handler) weatherFragment(w http.ResponseWriter, r *http.Request) {
 	h.render(w, r, http.StatusOK, dashboardWeather(h.loadWeather(r.Context(), fragmentWait)))
+}
+
+func (h *handler) rainFragment(w http.ResponseWriter, r *http.Request) {
+	h.render(w, r, http.StatusOK, rainForecast(h.loadRain(r.Context(), fragmentWait)))
 }
 
 // text is a short form for view methods.

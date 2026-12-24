@@ -216,7 +216,9 @@ templ dashboardWeather(v WeatherView) {
 	</section>
 }
 
-templ RainForecastPage(meta PageMeta) {
+// RainForecastPage arrives with its data like the dashboard (O-52);
+// dashboard.js reloads the section on request.
+templ RainForecastPage(meta PageMeta, view RainView) {
 	@Layout(meta) {
 		<div class="page-heading">
 			<div>
@@ -226,78 +228,74 @@ templ RainForecastPage(meta PageMeta) {
 		</div>
 		<div
 			class="dashboard rain-detail"
+			data-dashboard
 			data-base={ basePathFrom(ctx) }
-			data-locale={ string(meta.Lang) }
-			data-label-error={ i18n.Text(ctx, "dashboard.error") }
-			data-label-loading={ i18n.Text(ctx, "dashboard.loading") }
-			data-label-unavailable={ i18n.Text(ctx, "dashboard.unavailable") }
-			data-label-updated={ i18n.Text(ctx, "dashboard.updated") }
-			data-label-hour={ i18n.Text(ctx, "dashboard.hour") }
-			data-label-temperature={ i18n.Text(ctx, "dashboard.temperature") }
-			data-label-humidity={ i18n.Text(ctx, "dashboard.humidity") }
-			data-label-wind={ i18n.Text(ctx, "dashboard.wind") }
-			data-label-rain={ i18n.Text(ctx, "dashboard.precipitation") }
-			data-label-probability={ i18n.Text(ctx, "dashboard.probability") }
-			data-label-rain-sum={ i18n.Text(ctx, "dashboard.rain_sum") }
-			data-label-rain-dry={ i18n.Text(ctx, "dashboard.rain_dry") }
-			data-label-rain-light={ i18n.Text(ctx, "dashboard.rain_light") }
-			data-label-rain-moderate={ i18n.Text(ctx, "dashboard.rain_moderate") }
-			data-label-rain-heavy={ i18n.Text(ctx, "dashboard.rain_heavy") }
-			data-label-rain-partial={ i18n.Text(ctx, "dashboard.rain_partial") }
-			data-label-analysis={ i18n.Text(ctx, "dashboard.rain_analysis") }
-			data-label-no-hourly={ i18n.Text(ctx, "dashboard.no_hourly") }
-			data-label-location={ i18n.Text(ctx, "dashboard.location") }
-			data-label-provider={ i18n.Text(ctx, "dashboard.provider") }
-			data-label-first-rain={ i18n.Text(ctx, "dashboard.first_rain") }
-			data-label-heaviest-rain={ i18n.Text(ctx, "dashboard.heaviest_rain") }
-			data-label-data-time={ i18n.Text(ctx, "dashboard.weather_updated") }
-			data-label-refresh-failed={ i18n.Text(ctx, "dashboard.weather_refresh_failed") }
 			data-csrf={ meta.Identity.CSRFToken }
+			data-label-error={ i18n.Text(ctx, "dashboard.error") }
+			data-label-weather-refreshed={ i18n.Text(ctx, "dashboard.weather_refreshed") }
+			data-label-weather-refresh-failed={ i18n.Text(ctx, "dashboard.weather_refresh_failed") }
 		>
-			<section class="panel">
-				<div class="section-heading">
-					<div>
-						<h2>{ i18n.Text(ctx, "dashboard.hourly_forecast") }</h2>
-						<p class="subtitle" data-forecast-updated>{ i18n.Text(ctx, "dashboard.loading") }</p>
-					</div>
-					@Button(ButtonSpec{
-						Variant: ButtonSecondary,
-						Label:   i18n.Text(ctx, "dashboard.refresh"),
-						Attrs:   templ.Attributes{"data-forecast-refresh": ""},
-					})
-				</div>
-				<div class="forecast-meta">
-					<span>{ i18n.Text(ctx, "dashboard.location") }: <strong data-forecast-location>—</strong></span>
-					<span>{ i18n.Text(ctx, "dashboard.provider") }: <strong data-forecast-provider>—</strong></span>
-					<span>{ i18n.Text(ctx, "dashboard.weather_updated") }: <strong data-forecast-data-time>—</strong></span>
-				</div>
-				<dl class="weather-facts forecast-current">
-					<div><dt>{ i18n.Text(ctx, "dashboard.temperature") }</dt><dd data-forecast-temperature>—</dd></div>
-					<div><dt>{ i18n.Text(ctx, "dashboard.humidity") }</dt><dd data-forecast-humidity>—</dd></div>
-					<div><dt>{ i18n.Text(ctx, "dashboard.wind") }</dt><dd data-forecast-wind>—</dd></div>
-					<div><dt>{ i18n.Text(ctx, "dashboard.rain_sum") }</dt><dd data-forecast-sum>—</dd></div>
-				</dl>
-				<div class="forecast-analysis" data-forecast-analysis aria-live="polite">{ i18n.Text(ctx, "dashboard.loading") }</div>
-				<div class="hourly-table-wrap">
-					<table class="hourly-table">
-						<thead>
-							<tr>
-								<th scope="col">{ i18n.Text(ctx, "dashboard.hour") }</th>
-								<th scope="col">{ i18n.Text(ctx, "dashboard.precipitation") }</th>
-								<th scope="col">{ i18n.Text(ctx, "dashboard.probability") }</th>
-								<th scope="col">{ i18n.Text(ctx, "dashboard.temperature") }</th>
-								<th scope="col">{ i18n.Text(ctx, "dashboard.humidity") }</th>
-								<th scope="col">{ i18n.Text(ctx, "dashboard.wind") }</th>
-							</tr>
-						</thead>
-						<tbody data-forecast-rows>
-							<tr><td colspan="6">{ i18n.Text(ctx, "dashboard.loading") }</td></tr>
-						</tbody>
-					</table>
-				</div>
-				<p class="field-hint">{ i18n.Text(ctx, "dashboard.forecast_boundary") }</p>
-			</section>
+			<div class="dashboard-feedback" role="status" aria-live="polite" data-feedback hidden></div>
+			@rainForecast(view)
 		</div>
-		<script src={ assetURL(ctx, meta.AssetVersion, "/static/rain-forecast.js") } defer></script>
 	}
+}
+
+// rainForecast is part of the page and the answer of /fragments/dashboard/rain.
+templ rainForecast(v RainView) {
+	<section class="panel" data-section="rain" data-state={ string(v.State) }>
+		<div class="section-heading">
+			<div>
+				<h2>{ i18n.Text(ctx, "dashboard.hourly_forecast") }</h2>
+				<p class="subtitle" data-part="rain-updated">{ v.readText(ctx) }</p>
+			</div>
+			@Button(ButtonSpec{
+				Variant: ButtonSecondary,
+				Label:   i18n.Text(ctx, "dashboard.refresh"),
+				Attrs:   templ.Attributes{"data-weather-refresh": ""},
+			})
+		</div>
+		<div class="forecast-meta" data-part="rain-source">
+			<span>{ i18n.Text(ctx, "dashboard.location") }: <strong>{ orNoValue(v.Data.Location) }</strong></span>
+			<span>{ i18n.Text(ctx, "dashboard.provider") }: <strong>{ orNoValue(v.Data.Provider) }</strong></span>
+			<span>{ i18n.Text(ctx, "dashboard.weather_updated") }: <strong>{ formatDateTime(i18n.From(ctx), v.Data.Timestamp.V, v.Loc) }</strong></span>
+		</div>
+		<dl class="weather-facts forecast-current" data-part="rain-current">
+			<div><dt>{ i18n.Text(ctx, "dashboard.temperature") }</dt><dd>{ v.value(ctx, v.Data.Current.V.Temperature, " °C") }</dd></div>
+			<div><dt>{ i18n.Text(ctx, "dashboard.humidity") }</dt><dd>{ v.value(ctx, v.Data.Current.V.Humidity, " %") }</dd></div>
+			<div><dt>{ i18n.Text(ctx, "dashboard.wind") }</dt><dd>{ v.value(ctx, v.Data.Current.V.WindSpeed, " km/h") }</dd></div>
+			<div><dt>{ i18n.Text(ctx, "dashboard.rain_sum") }</dt><dd>{ v.sumText(ctx) }</dd></div>
+		</dl>
+		<div class="forecast-analysis" data-part="rain-analysis" aria-live="polite">{ v.analysis(ctx) }</div>
+		<div class="hourly-table-wrap" data-part="rain-hours">
+			<table class="hourly-table">
+				<thead>
+					<tr>
+						<th scope="col">{ i18n.Text(ctx, "dashboard.hour") }</th>
+						<th scope="col">{ i18n.Text(ctx, "dashboard.precipitation") }</th>
+						<th scope="col">{ i18n.Text(ctx, "dashboard.probability") }</th>
+						<th scope="col">{ i18n.Text(ctx, "dashboard.temperature") }</th>
+						<th scope="col">{ i18n.Text(ctx, "dashboard.humidity") }</th>
+						<th scope="col">{ i18n.Text(ctx, "dashboard.wind") }</th>
+					</tr>
+				</thead>
+				<tbody>
+					if len(v.hours()) == 0 {
+							<tr><td colspan="6">{ v.noHoursText(ctx) }</td></tr>
+						}
+						for _, hour := range v.hours() {
+							<tr>
+								<th scope="row">{ hour.Clock }</th>
+								<td>{ v.value(ctx, hour.Rain, " mm") }</td>
+								<td>{ v.value(ctx, hour.Probability, " %") }</td>
+								<td>{ v.value(ctx, hour.Temperature, " °C") }</td>
+								<td>{ v.value(ctx, hour.Humidity, " %") }</td>
+								<td>{ v.value(ctx, hour.WindSpeed, " km/h") }</td>
+							</tr>
+						}
+				</tbody>
+			</table>
+		</div>
+		<p class="field-hint">{ i18n.Text(ctx, "dashboard.forecast_boundary") }</p>
+	</section>
 }
