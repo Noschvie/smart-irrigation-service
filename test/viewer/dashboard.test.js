@@ -75,18 +75,23 @@ class Element extends Events {
 	focus() { page.activeElement = this; }
 }
 
-// parse reads the small HTML of the tests: elements, attributes and text.
+// parse reads the small HTML of the tests: elements, attributes and text,
+// without ">" in values. It is no general HTML parser.
 function parse(html) {
 	const root = new Element("body");
 	let current = root;
-	for (const [, close, tag, attributes, text] of html.matchAll(/<(\/?)(\w+)((?:\s+[\w-]+(?:="[^"]*")?)*)>|([^<]+)/g)) {
-		if (text !== undefined) current.text += text;
-		else if (close) current = current.parent;
+	for (const piece of html.split("<").slice(1)) {
+		const end = piece.indexOf(">");
+		const inside = piece.slice(0, end);
+		if (inside.startsWith("/")) current = current.parent;
 		else {
-			const element = new Element(tag, Object.fromEntries([...attributes.matchAll(/([\w-]+)(?:="([^"]*)")?/g)].map(([, name, value = ""]) => [name, value])));
+			const [tag] = inside.split(" ", 1);
+			const attributes = [...inside.slice(tag.length).matchAll(/([\w-]+)(?:="([^"]*)")?/g)];
+			const element = new Element(tag, Object.fromEntries(attributes.map(([, name, value = ""]) => [name, value])));
 			current.append(element);
 			current = element;
 		}
+		current.text += piece.slice(end + 1);
 	}
 	return root;
 }
