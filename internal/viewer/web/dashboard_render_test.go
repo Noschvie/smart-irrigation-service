@@ -244,7 +244,7 @@ func TestDashboardWeatherGaps(t *testing.T) {
 		{name: "missing hour is no zero", complete: `{"forecastHourly":` + hourlyJSON(missing...) + `}`,
 			part: "hourly", want: "4.6 mm · Light", notWant: "0 mm"},
 		{name: "partial sum", complete: `{"forecastHourly":` + hourlyJSON(missing...) + `}`, part: "hourly", want: "partial data"},
-		{name: "no hourly data", complete: `{"current":{}}`, part: "hourly", want: "Hourly precipitation data"},
+		{name: "hourly data are unavailable", complete: `{"current":{}}`, part: "hourly", want: "Hourly precipitation data"},
 		{name: "node daily values", complete: `{"forecast":{"daily":[30,0,0]}}`, part: "daily", want: "Today 30 % Tomorrow 0 % Day after tomorrow 0 %"},
 		{name: "no weather, rule stays", status: `{"status":"unavailable","restriction":{"reason":"no_data"}}`,
 			part: "weather", want: "No valid weather data"},
@@ -277,6 +277,42 @@ func TestDashboardWeatherGaps(t *testing.T) {
 	}
 }
 
+func TestRainForecastArrivesWithHours(t *testing.T) {
+	rain := repeat("0", 24)
+	rain[3], rain[5], rain[7] = "0.4", "6", "null"
+	complete := `{"current":{"temperature":7.5,"humidity":80,"windSpeed":12},"location":"Garten","provider":"open-meteo",
+		"timestamp":"2026-12-09T00:00:00Z","forecastHourly":` + strings.Replace(hourlyJSON(rain...), "{", `{"temperature":[5.5],`, 1) + `}`
+	h := newFakeBackend(t, map[string]string{"/api/weather/complete": complete}).handler("/irrigation", user)
+	for _, path := range []string{"/irrigation/rain", "/irrigation/fragments/dashboard/rain"} {
+		body := get(t, h, path, "Accept-Language", "de").body
+		for name, want := range map[string]string{
+			"rain-updated":  "Aktualisiert: 13:00:00",
+			"rain-source":   "Standort: Garten Provider: open-meteo Wetterdatenstand: 09.12.26, 01:00",
+			"rain-current":  "Temperatur 7,5 °C Luftfeuchtigkeit 80 % Wind 12 km/h Summe 6,4 mm · unvollständige Daten",
+			"rain-analysis": "Analyse: Summe 6,4 mm · Mäßiger Niederschlag · Erster Niederschlag ab 03:00 · stärkster Niederschlag 6,0 mm um 05:00 · unvollständige Daten",
+			"rain-hours":    "00:00 0 mm — 5,5 °C — — 01:00 0 mm — — — —",
+		} {
+			if got := plain(part(t, body, name)); !strings.Contains(got, want) {
+				t.Errorf("%s %s:\n got %s\nwant %s", path, name, got, want)
+			}
+		}
+		if !strings.Contains(plain(part(t, body, "rain-hours")), "07:00 — ") {
+			t.Error("a missing hour is not marked")
+		}
+	}
+	for complete, want := range map[string]string{
+		`{"current":{}}`: "hourly data are unavailable",
+		`{"forecastHourly":` + hourlyJSON(repeat("0", 24)...) + `}`:    "Total 0.0 mm · No significant precipitation",
+		`{"forecastHourly":` + hourlyJSON(repeat("null", 24)...) + `}`: "hourly data are unavailable",
+		``: "Unavailable",
+	} {
+		body := get(t, newFakeBackend(t, map[string]string{"/api/weather/complete": complete}).handler("", user), "/rain", "Accept-Language", "en").body
+		if got := plain(part(t, body, "rain-analysis")); !strings.Contains(strings.ToLower(got), strings.ToLower(want)) {
+			t.Errorf("%.40s: %s, want %s", complete, got, want)
+		}
+	}
+}
+
 // Without the zones the fragment is an error, so the browser keeps the last
 // state; the page itself still appears and says so.
 func TestDashboardBackendFailure(t *testing.T) {
@@ -294,7 +330,7 @@ func TestDashboardBackendFailure(t *testing.T) {
 
 func TestDashboardFragmentsNeedAnIdentity(t *testing.T) {
 	backend := newFakeBackend(t, nil)
-	for _, path := range []string{"/fragments/dashboard/zones", "/fragments/dashboard/weather"} {
+	for _, path := range []string{"/fragments/dashboard/zones", "/fragments/dashboard/weather", "/fragments/dashboard/rain"} {
 		h := NewHandler(Dependencies{Auth: anonymous{}, SignIn: signInStub{}, BackendURL: backend.URL})
 		if res := get(t, h, path); res.code != http.StatusUnauthorized || res.header.Get("Location") != "" {
 			t.Errorf("%s anonymous: %d", path, res.code)

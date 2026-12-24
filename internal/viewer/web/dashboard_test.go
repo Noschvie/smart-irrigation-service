@@ -18,7 +18,7 @@ func TestDashboardAndRainViews(t *testing.T) {
 			path, script, content string
 		}{
 			{"/", "/static/dashboard.js", `data-csrf=`},
-			{"/rain", "/static/rain-forecast.js", `class="hourly-table"`},
+			{"/rain", "/static/dashboard.js", `class="hourly-table"`},
 		} {
 			res := get(t, h, base+tc.path, "Accept-Language", "en")
 			if res.code != http.StatusOK {
@@ -39,9 +39,8 @@ func TestDashboardAndRainViews(t *testing.T) {
 			}
 			if tc.path == "/rain" {
 				for _, want := range []string{
-					`data-forecast-refresh`,
-					`data-forecast-temperature`,
-					`data-forecast-data-time`,
+					`data-weather-refresh`,
+					`data-section="rain" data-state="failed"`,
 					`data-csrf="csrf-a"`,
 				} {
 					if !strings.Contains(res.body, want) {

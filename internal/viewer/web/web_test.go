@@ -634,7 +634,7 @@ func TestLanguageSwitchRequiresCSRFForSignedInUsers(t *testing.T) {
 func TestStaticAndHeaders(t *testing.T) {
 	for _, base := range basePaths {
 		h := newHandler(base, auth.Pending{})
-		for _, file := range []string{"app.css", "app.js", "dashboard.js", "planning.js", "setup.js", "schedule-time.js", "confirm-dialog.js", "rain-forecast.js", "theme.js", "htmx.min.js", "favicon.svg", "geist-latin.woff2", "geist-OFL.txt", "HTMX-LICENSE.txt", "logs.js", "swagger.js", "swagger-ui-bundle.js", "swagger-ui.css", "SWAGGER-UI-LICENSE.txt"} {
+		for _, file := range []string{"app.css", "app.js", "dashboard.js", "planning.js", "setup.js", "schedule-time.js", "confirm-dialog.js", "theme.js", "htmx.min.js", "favicon.svg", "geist-latin.woff2", "geist-OFL.txt", "HTMX-LICENSE.txt", "logs.js", "swagger.js", "swagger-ui-bundle.js", "swagger-ui.css", "SWAGGER-UI-LICENSE.txt"} {
 			res := get(t, h, base+"/static/"+file+"?v=1")
 			if res.code != http.StatusOK || !strings.Contains(res.header.Get("Cache-Control"), "immutable") {
 				t.Errorf("%s: %d %s", file, res.code, res.header.Get("Cache-Control"))
