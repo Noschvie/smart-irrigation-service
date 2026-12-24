@@ -173,8 +173,24 @@ type weatherHistory struct {
 }
 
 type weatherHourly struct {
-	Time          lenient[[]lenient[string]]  `json:"time"`
-	Precipitation lenient[[]lenient[float64]] `json:"precipitation"`
+	Time          lenient[[]lenient[string]] `json:"time"`
+	Precipitation hourlyValues               `json:"precipitation"`
+	Probability   hourlyValues               `json:"precipitationProbability"`
+	Temperature   hourlyValues               `json:"temperature"`
+	Humidity      hourlyValues               `json:"humidity"`
+	WindSpeed     hourlyValues               `json:"windSpeed"`
+}
+
+// hourlyValues shares its indices with the hourly times.
+type hourlyValues struct {
+	lenient[[]lenient[float64]]
+}
+
+func (h hourlyValues) at(i int) lenient[float64] {
+	if i < len(h.V) {
+		return h.V[i]
+	}
+	return lenient[float64]{}
 }
 
 type weatherForecast struct {
@@ -315,8 +331,8 @@ func (v WeatherView) ruleText(ctx context.Context) string {
 const forecastHours = 24
 
 type rainHour struct {
-	Clock string
-	Rain  lenient[float64]
+	Clock                                               string
+	Rain, Probability, Temperature, Humidity, WindSpeed lenient[float64]
 }
 
 // progress is the bar of an hour, up to 15 mm; without a value it stays
@@ -331,18 +347,22 @@ func (r rainHour) progress(ctx context.Context) templ.Attributes {
 
 // hours are the first 24 entries with a valid time.
 func (v WeatherView) hours() []rainHour {
-	times, rain := v.Data.Hourly.V.Time.V, v.Data.Hourly.V.Precipitation.V
+	hourly := v.Data.Hourly.V
+	times := hourly.Time.V
 	var out []rainHour
 	for i, value := range times[:min(len(times), forecastHours)] {
 		at, ok := parseBackendTime(value.V, v.Loc)
 		if !ok {
 			continue
 		}
-		hour := rainHour{Clock: at.Format("15:04")}
-		if i < len(rain) {
-			hour.Rain = rain[i]
-		}
-		out = append(out, hour)
+		out = append(out, rainHour{
+			Clock:       at.Format("15:04"),
+			Rain:        hourly.Precipitation.at(i),
+			Probability: hourly.Probability.at(i),
+			Temperature: hourly.Temperature.at(i),
+			Humidity:    hourly.Humidity.at(i),
+			WindSpeed:   hourly.WindSpeed.at(i),
+		})
 	}
 	return out
 }
@@ -352,14 +372,7 @@ func (v WeatherView) rainSummary(ctx context.Context) string {
 	if v.State != StateReady || len(hours) == 0 {
 		return v.missingText(ctx)
 	}
-	var sum float64
-	known := 0
-	for _, hour := range hours {
-		if hour.Rain.OK {
-			sum += hour.Rain.V
-			known++
-		}
-	}
+	sum, known := rainSum(hours)
 	if known == 0 {
 		return text(ctx, "forecast_unknown") + " · " + text(ctx, "rain_partial")
 	}
@@ -368,6 +381,17 @@ func (v WeatherView) rainSummary(ctx context.Context) string {
 		summary += " · " + text(ctx, "rain_partial")
 	}
 	return summary
+}
+
+// rainSum adds the known values; missing ones are never counted as 0.
+func rainSum(hours []rainHour) (sum float64, known int) {
+	for _, hour := range hours {
+		if hour.Rain.OK {
+			sum += hour.Rain.V
+			known++
+		}
+	}
+	return sum, known
 }
 
 // rainClass is the text for a 24-hour sum (4.4).
@@ -422,4 +446,73 @@ func (v WeatherView) periods(ctx context.Context) []periodCard {
 // unmarkedDaily: the values need the note that they are not verified (4.4).
 func (v WeatherView) unmarkedDaily() bool {
 	return !v.Data.Forecast.V.DailyPeriods.OK && len(v.Data.Forecast.V.Daily.V) > 0
+}
+
+// RainView is the page of the 24-hour rain forecast (6.1).
+type RainView struct {
+	WeatherView
+	// Now is when the forecast was read, separate from the time of the data.
+	Now time.Time
+}
+
+func (v RainView) readText(ctx context.Context) string {
+	if v.State != StateReady {
+		return v.missingText(ctx)
+	}
+	return text(ctx, "updated") + ": " + v.Now.Format("15:04:05")
+}
+
+// noHoursText: some providers have no hourly values (6.1).
+func (v RainView) noHoursText(ctx context.Context) string {
+	if v.State != StateReady {
+		return v.missingText(ctx)
+	}
+	return text(ctx, "no_hourly")
+}
+
+func (v RainView) sumText(ctx context.Context) string {
+	sum, known := rainSum(v.hours())
+	if known == 0 {
+		return noValue
+	}
+	value := formatNumber(i18n.From(ctx), sum, true) + " mm"
+	if known < forecastHours {
+		value += " · " + text(ctx, "rain_partial")
+	}
+	return value
+}
+
+// analysis names sum, class, the first rain above 0.1 mm and the heaviest
+// hour above 5 mm, with the times of the entries.
+func (v RainView) analysis(ctx context.Context) string {
+	hours := v.hours()
+	if v.State != StateReady || len(hours) == 0 {
+		return v.noHoursText(ctx)
+	}
+	title := text(ctx, "rain_analysis") + ": "
+	sum, known := rainSum(hours)
+	if known == 0 {
+		return title + text(ctx, "no_hourly")
+	}
+	var first, heaviest rainHour
+	for _, hour := range hours {
+		if first.Clock == "" && hour.Rain.V > 0.1 {
+			first = hour
+		}
+		if hour.Rain.V > heaviest.Rain.V {
+			heaviest = hour
+		}
+	}
+	lang := i18n.From(ctx)
+	parts := []string{text(ctx, "rain_sum") + " " + formatNumber(lang, sum, true) + " mm", text(ctx, rainClass(sum))}
+	if sum >= 0.5 && first.Clock != "" {
+		parts = append(parts, text(ctx, "first_rain", first.Clock))
+	}
+	if heaviest.Rain.V > 5 {
+		parts = append(parts, text(ctx, "heaviest_rain", formatNumber(lang, heaviest.Rain.V, true)+" mm", heaviest.Clock))
+	}
+	if known < forecastHours {
+		parts = append(parts, text(ctx, "rain_partial"))
+	}
+	return title + strings.Join(parts, " · ")
 }

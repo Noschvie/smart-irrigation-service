@@ -400,16 +400,17 @@ Ruhezustand oder Tab-Wechsel werden Verbindung und Daten erneuert.
 Die Services-Seite fragt REST, Wetter, MQTT und Wintersperre alle 30 Sekunden
 ab; MQTT wird auch nach `mqtt_status` aktualisiert.
 
-Die Seite `/rain` (6.1) laedt `GET /api/weather/forecast-hourly` beim
-Einstieg und auf Knopfdruck (vorher `POST /api/weather/refresh`), ohne
-periodischen Abruf; der Knopf ist waehrenddessen gesperrt. Sie zeigt Standort,
+Die Seite `/rain` (6.1) kommt ebenso fertig vom Server, aus denselben Daten wie
+das Dashboard (`GET /api/weather/complete`). Auf Knopfdruck folgen
+`POST /api/weather/refresh` und das Fragment `BASE_PATH/fragments/dashboard/rain`,
+ohne periodischen Abruf; der Knopf ist waehrenddessen gesperrt. Sie zeigt Standort,
 Provider, Datenstand, aktuelle Temperatur, Luftfeuchtigkeit und Wind, die
 Summe der ersten 24 Werte, eine Tabelle mit Niederschlag, Wahrscheinlichkeit,
 Temperatur, Luftfeuchtigkeit und Wind je Stunde sowie den Zeitpunkt der
 letzten Aktualisierung durch die Seite. Die Analyse nennt Summe, Einstufung,
 den ersten Niederschlag ueber 0,1 mm und bei mehr als 5 mm den staerksten
 Wert, jeweils mit der echten Uhrzeit des Eintrags statt eines relativen
-Index. `503` (z. B. OpenWeatherMap ohne Stundenwerte) erscheint als "keine
+Index. Fehlende Stundenwerte (z. B. OpenWeatherMap) erscheinen als "keine
 stuendlichen Daten", nicht als leere Prognose.
 
 Automatisch geprueft: Handler-Tests fuer beide Ansichten, Rollen,
@@ -419,8 +420,7 @@ Regenwarnung, Prognosefenstern und fehlenden Werten sowie langsames oder
 fehlendes Backend (`dashboard_render_test.go`); Browser-Tests mit Node fuer den
 Austausch geaenderter Teile, Fokus, Live-Ereignisse, Start/Stopp mit CSRF,
 Wintersperre, globalen Stopp mit Teilergebnissen und Wetter-Refresh
-(`test/viewer/dashboard.test.js`) sowie fuer die
-Regenvorhersage (`test/viewer/rain-forecast.test.js`). Die visuelle
+(`test/viewer/dashboard.test.js`). Die visuelle
 Pruefung auf den Referenzgroessen und in beiden Themes hat der Product Owner
 am 2026-12-10 abgenommen; die Gesamtabnahme folgt in Schritt 11.
 

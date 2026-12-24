@@ -4,7 +4,7 @@
 
 "use strict";
 
-// Dashboard (O-52). The page arrives with its data. This script fetches the
+// Dashboard and 24-hour rain forecast (O-52). The page arrives with its data. This script fetches the
 // same sections again as HTML and replaces only the parts that changed, so
 // nothing flickers, and buttons, focus and opened forecasts stay. Live
 // events come from the connection of the status bar (services.js).
@@ -132,8 +132,11 @@
 			}
 		}
 
-		const loadZones = () => load("zones");
-		const loadWeather = () => load("weather");
+		// The rain forecast page has a section "rain" and no zones.
+		const has = name => Boolean(el(`[data-section="${name}"]`));
+		const weather = has("rain") ? "rain" : "weather";
+		const loadZones = () => { if (has("zones")) load("zones"); };
+		const loadWeather = () => load(weather);
 
 		async function refreshWeather(button) {
 			button.disabled = true;
@@ -269,12 +272,13 @@
 		document.addEventListener("viewer:live", onLive);
 		window.addEventListener("pageshow", onPageShow);
 		window.addEventListener("online", resume);
-		timers.push(window.setInterval(loadZones, zonesInterval), window.setInterval(loadWeather, weatherInterval));
+		// The rain forecast has no periodic update (6.1).
+		if (has("zones")) timers.push(window.setInterval(loadZones, zonesInterval), window.setInterval(loadWeather, weatherInterval));
 
 		// Zones may have changed between rendering and now; the weather is
 		// only fetched again if it was missing.
 		loadZones();
-		if (el('[data-section="weather"]').dataset.state !== "ready") loadWeather();
+		if (el(`[data-section="${weather}"]`).dataset.state !== "ready") loadWeather();
 		return { root, stop };
 	}
 

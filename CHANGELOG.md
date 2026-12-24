@@ -35,6 +35,8 @@ backend) used [Semantic Versioning](https://semver.org/).
   Zonenuebersicht statt fuer 8 Sekunden. Uhrzeiten des Dashboards folgen der
   Zeitzone des Viewers (`TZ`, im Image `Europe/Vienna`) statt der des
   Browsers.
+- Viewer: Auch die 24-h-Regenvorhersage kommt fertig befuellt vom Server
+  (#110, O-52); „Aktualisieren“ tauscht nur geaenderte Teile aus.
 - Viewer: Sequenzen, Zeitplaene, Services und Einstellungen bringen ihre
   ersten Daten mit (#110, O-53) und erscheinen ohne „Wird geladen“ und ohne
   Layoutsprung.
