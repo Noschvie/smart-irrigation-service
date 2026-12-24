@@ -5,6 +5,7 @@
 package web
 
 import (
+	"context"
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
@@ -114,8 +115,8 @@ func (h *handler) apiIdentity(w http.ResponseWriter, r *http.Request) (*auth.Ide
 // page, so the scripts can react to 401 (O-32).
 func (h *handler) jsonAccess(next http.HandlerFunc) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if _, ok := h.apiIdentity(w, r); ok {
-			next(w, r)
+		if id, ok := h.apiIdentity(w, r); ok {
+			next(w, r.WithContext(context.WithValue(r.Context(), identityKey{}, id)))
 		}
 	})
 }

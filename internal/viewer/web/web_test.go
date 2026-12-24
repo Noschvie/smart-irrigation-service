@@ -209,8 +209,8 @@ func TestDashboardReplacesPreviewWithOperationalView(t *testing.T) {
 		accept string
 		want   []string
 	}{
-		{"de", []string{"Zonenübersicht", "Wetterübersicht", "Globaler Stopp", "Regenwarnung"}},
-		{"en", []string{"Zones", "Weather overview", "Global stop", "Rain warning"}},
+		{"de", []string{"Zonenübersicht", "Wetterübersicht", "Globaler Stopp"}},
+		{"en", []string{"Zones", "Weather overview", "Global stop"}},
 	} {
 		res := get(t, newHandler("", fixed{admin}), "/", "Accept-Language", tc.accept)
 		if res.code != http.StatusOK {
@@ -353,7 +353,7 @@ func TestDashboardPrioritizesRainWarningAndCollapsesForecasts(t *testing.T) {
 	if res.code != http.StatusOK {
 		t.Fatalf("dashboard: %d", res.code)
 	}
-	warning := strings.Index(res.body, `data-rain-warning`)
+	warning := strings.Index(res.body, `data-part="rain-warning"`)
 	weather := strings.Index(res.body, `class="weather-grid"`)
 	if warning < 0 || weather < 0 || warning > weather {
 		t.Error("rain warning should appear before the weather details")

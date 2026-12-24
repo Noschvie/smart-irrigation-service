@@ -39,6 +39,9 @@ function setup() {
 	let serviceRoot = root;
 	let statusFooter = footer;
 	document.querySelector = selector => selector === "[data-services]" ? serviceRoot : statusFooter;
+	const live = [];
+	document.dispatchEvent = event => { live.push(event); };
+	class CustomEvent { constructor(type, { detail }) { Object.assign(this, { type, detail }); } }
 	const timeouts = [];
 	const intervals = [];
 	const location = { href: "https://example.test/irrigation/services", protocol: "https:", pathname: "/irrigation/services", search: "", assign(url) { this.redirect = url; } };
@@ -66,9 +69,9 @@ function setup() {
 		const status = result?.httpStatus || 200;
 		return { status, ok: status === 200, json: async () => result };
 	};
-	vm.runInNewContext(source, { document, window, WebSocket, URL, fetch, console, Promise, Array, JSON, Error });
+	vm.runInNewContext(source, { document, window, WebSocket, CustomEvent, URL, fetch, console, Promise, Array, JSON, Error, Object });
 	document.dispatch("DOMContentLoaded");
-	return { document, window, root, footer, badges, liveText, sockets, timeouts, intervals, replies, calls,
+	return { document, window, root, footer, badges, liveText, sockets, timeouts, intervals, replies, calls, live,
 		setRoot(value) { serviceRoot = value; }, setFooter(value) { statusFooter = value; } };
 }
 
@@ -135,4 +138,36 @@ test("session expiry redirects once under the configured base path", async () =>
 	env.sockets[0].dispatch("close", { code: 1008 });
 	assert.equal(env.window.location.redirect, "/irrigation/auth/login?return=%2Fservices");
 	assert.equal(env.timeouts.length, 0);
+});
+
+test("the new page shows the known state before it is painted", async () => {
+	const env = setup();
+	await settle();
+	env.sockets[0].dispatch("open");
+	env.liveText.textContent = "Loading"; // as the server renders it
+	env.document.dispatch("htmx:afterSwap");
+	assert.equal(env.liveText.textContent, "Connected");
+});
+
+test("the dashboard receives connection changes and messages", async () => {
+	const env = setup();
+	await settle();
+	env.sockets[0].dispatch("open");
+	env.sockets[0].dispatch("message", { data: '{"type":"zone_update","data":{"zone_id":1}}' });
+	env.sockets[0].dispatch("close", { code: 1013 });
+	assert.deepEqual(env.live.map(event => [event.type, event.detail.type, event.detail.message?.type]), [
+		["viewer:live", "open", undefined], ["viewer:live", "message", "zone_update"], ["viewer:live", "close", undefined],
+	]);
+});
+
+test("a visible page after standby replaces the connection without showing it as lost", async () => {
+	const env = setup();
+	await settle();
+	env.sockets[0].dispatch("open");
+	env.document.dispatch("visibilitychange");
+	assert.equal(env.sockets.length, 2);
+	assert.equal(env.liveText.textContent, "Connected");
+	assert.equal(env.timeouts.length, 0);
+	env.sockets[0].dispatch("message", { data: '{"type":"zone_update"}' });
+	assert.equal(env.live.length, 1, "nothing from the old connection");
 });
