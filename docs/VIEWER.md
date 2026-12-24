@@ -503,6 +503,14 @@ doppelte Attribute; Node-Tests fuer die Anfragevertraege A07 bis A18
 Pruefung und die Bedienung gegen ein echtes Backend hat der Product Owner am
 2026-12-10 abgenommen; die Gesamtabnahme folgt in Schritt 11.
 
+**Anfangsdaten (O-53):** Sequenzen, Zeitplaene, Services und Einstellungen
+enthalten die ersten Backend-Antworten als JSON (`initial.go`, Element
+`#initial-data`). Die Skripte lesen sie ueber `initial-data.js` je einmal und
+fragen nur Fehlendes ab; der Viewer wartet darauf hoechstens 1 Sekunde. Alle
+Seitenskripte werden einmal im Kopf der Seite geladen und richten jede per HTMX
+eingesetzte Seite selbst ein. Skripte im Seiteninhalt liefen bei jedem Wechsel
+erneut und scheiterten an doppelten Deklarationen.
+
 ## Logs, Hilfe und API-Dokumentation
 
 Schritt 8 des Implementierungsplans (#58). Festlegungen O-43 bis O-45 in

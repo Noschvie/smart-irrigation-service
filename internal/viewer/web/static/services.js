@@ -108,6 +108,8 @@
 		root.loading = true;
 		const labels = root.dataset;
 		async function request(path) {
+			const initial = globalThis.ViewerInitial?.take(path);
+			if (initial !== undefined) return initial;
 			const response = await fetch(`${labels.base}${path}`, { credentials: "same-origin", cache: "no-store" });
 			if (response.status === 401) {
 				signIn(labels.base);
@@ -181,7 +183,7 @@
 	});
 	// The status bar arrives as "loading"; show the known state before the
 	// browser paints the new page.
-	document.addEventListener("htmx:afterSwap", renderLive);
+	document.addEventListener("htmx:afterSwap", init);
 	window.addEventListener("online", () => { refreshServices(); reconnect(); });
 	window.addEventListener("pageshow", event => {
 		if (!event.persisted) return;

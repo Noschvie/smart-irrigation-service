@@ -54,12 +54,15 @@ function setupPage(hash = "") {
 			return [];
 		},
 	};
+	const page = { root };
 	const edit = Object.assign(element(), { dataset: { controlEdit: "1" } });
-	const doc = { hidden: false, querySelector: () => root };
+	const docListeners = {};
+	const doc = { hidden: false, querySelector: () => page.root, addEventListener(type, fn) { docListeners[type] = fn; } };
 	const listeners = {};
 	const loc = { hash, pathname: "/setup", search: "?source=test" };
 	let timer;
 	let requests = 0;
+	let timers = 0;
 	const win = {
 		location: loc,
 		history: { state: { existing: true }, replaceState(state, unused, value) {
@@ -68,7 +71,7 @@ function setupPage(hash = "") {
 		} },
 		addEventListener(type, fn) { listeners[type] = fn; },
 		removeEventListener(type) { delete listeners[type]; },
-		setInterval(fn, ms) { assert.equal(ms, 10000); timer = fn; return 1; },
+		setInterval(fn, ms) { assert.equal(ms, 10000); timer = fn; return ++timers; },
 		clearInterval() {},
 	};
 	const fetch = async url => {
@@ -78,7 +81,7 @@ function setupPage(hash = "") {
 	};
 	const source = fs.readFileSync(path.join(__dirname, "../../internal/viewer/web/static/setup.js"), "utf8");
 	vm.runInNewContext(source, { document: doc, window: win, location: loc, fetch, CSS: { escape: value => value } });
-	return { tabs, panels, controls, doc, loc, listeners, edit, tick: () => timer(), requests: () => requests };
+	return { tabs, panels, controls, doc, loc, listeners, edit, tick: () => timer(), requests: () => requests, page, docListeners, timers: () => timers };
 }
 
 test("six setup tabs support keyboard navigation, fragments and reload", () => {
@@ -283,4 +286,18 @@ test("moisture settings send only the changed field (A17)", () => {
 	assert.deepEqual(model.moisturePayload("auto_water_enabled", false).body, { auto_water_enabled: 0 });
 	assert.equal(model.moisturePayload("moisture_threshold", "101").error, "moisture");
 	assert.equal(model.moisturePayload("moisture_threshold", "").error, "moisture");
+});
+
+test("a boosted navigation initializes each settings page once", () => {
+	const { page, docListeners, timers } = setupPage();
+	assert.equal(timers(), 1);
+	docListeners["htmx:afterSettle"]();
+	assert.equal(timers(), 1);
+	page.root = null; // another page
+	docListeners["htmx:afterSwap"]();
+	assert.equal(timers(), 1);
+	page.root = setupPage().page.root; // back on a new settings page
+	docListeners["htmx:afterSwap"]();
+	docListeners["htmx:afterSettle"]();
+	assert.equal(timers(), 2);
 });

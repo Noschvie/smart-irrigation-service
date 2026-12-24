@@ -93,7 +93,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: "26"
-      - run: node --test test/viewer/app.test.js test/viewer/wall-panel.test.js test/viewer/dashboard.test.js test/viewer/rain-forecast.test.js test/viewer/planning.test.js test/viewer/setup.test.js test/viewer/logs.test.js test/viewer/swagger.test.js test/viewer/services.test.js
+      - run: node --test test/viewer/app.test.js test/viewer/wall-panel.test.js test/viewer/dashboard.test.js test/viewer/rain-forecast.test.js test/viewer/planning.test.js test/viewer/setup.test.js test/viewer/logs.test.js test/viewer/swagger.test.js test/viewer/services.test.js test/viewer/initial-data.test.js
 
   # The viewer image (cmd/viewer, Dockerfile.viewer, plan steps 2, 3 and
   # 10 of docs/WEB-GUI-IMPLEMENTIERUNGSPLAN.md): built for both platforms,
