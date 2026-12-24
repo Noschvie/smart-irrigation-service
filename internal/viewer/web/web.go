@@ -56,6 +56,9 @@ type Dependencies struct {
 	Logger       *slog.Logger
 	// Now returns the current time; tests set a fixed clock.
 	Now func() time.Time
+	// Location is the time zone of server-rendered times, the same as that
+	// of the backend; time.Local (TZ) when nil.
+	Location *time.Location
 }
 
 type handler struct {
@@ -64,12 +67,18 @@ type handler struct {
 	assetVersion string
 	// apiProxy forwards only requests admitted by the GUI-Core allowlist.
 	apiProxy http.Handler
+	// weather is the running request for the complete weather, shared by
+	// all pages and fragments.
+	weather flight[weatherData]
 }
 
 // NewHandler returns the HTTP handler with all routes and security headers.
 func NewHandler(deps Dependencies) http.Handler {
 	if deps.Now == nil {
 		deps.Now = time.Now
+	}
+	if deps.Location == nil {
+		deps.Location = time.Local
 	}
 	if deps.Logger == nil {
 		deps.Logger = slog.Default()
@@ -82,6 +91,8 @@ func NewHandler(deps Dependencies) http.Handler {
 		assetVersion: assetVersion(deps.Version, deps.Now()),
 		apiProxy:     newRESTProxy(deps.BackendURL, deps.Logger),
 	}
+	h.weather.timeout = weatherFetchTimeout
+	h.weather.fetch = h.fetchWeather
 
 	static, err := fs.Sub(staticFiles, "static")
 	if err != nil {
@@ -109,6 +120,8 @@ func NewHandler(deps Dependencies) http.Handler {
 	mux.Handle("GET /docs/swagger-ui.html", h.requireAccess(h.adminDocs(http.HandlerFunc(h.swaggerDocs))))
 	mux.Handle("GET /docs/openapi.yaml", h.requireAccess(h.adminDocs(http.HandlerFunc(h.openAPIDocument))))
 	mux.Handle("GET /dashboard/weather-config", h.jsonAccess(h.dashboardWeatherConfig))
+	mux.Handle("GET /fragments/dashboard/zones", h.jsonAccess(h.zonesFragment))
+	mux.Handle("GET /fragments/dashboard/weather", h.jsonAccess(h.weatherFragment))
 	mux.HandleFunc("GET /ws", h.websocketProxy)
 	if h.SignIn != nil {
 		mux.HandleFunc("GET /auth/login", noStore(h.SignIn.Login))
@@ -186,7 +199,7 @@ func (h *handler) view(p Page) http.HandlerFunc {
 		}
 		switch p.Key {
 		case "dashboard":
-			h.render(w, r, http.StatusOK, DashboardPage(h.meta(r, i18n.Text(r.Context(), p.TitleKey()), &p, id)))
+			h.render(w, r, http.StatusOK, DashboardPage(h.meta(r, i18n.Text(r.Context(), p.TitleKey()), &p, id), h.loadDashboard(r.Context(), id)))
 			return
 		case "rain":
 			h.render(w, r, http.StatusOK, RainForecastPage(h.meta(r, i18n.Text(r.Context(), p.TitleKey()), &p, id)))

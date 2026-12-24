@@ -61,47 +61,13 @@ func TestDashboardAndRainViews(t *testing.T) {
 					`data-weather-refresh`,
 					`<details class="forecast-summary">`,
 					`<details class="daily-forecast">`,
-					`data-daily-hint hidden`,
-					`data-label-valve-uncertain="Valve state unclear"`,
+					`data-section="zones" data-state="failed"`,
+					`data-section="weather" data-state="failed"`,
 				} {
 					if !strings.Contains(res.body, want) {
 						t.Errorf("dashboard missing %q", want)
 					}
 
-				}
-			}
-		}
-	}
-}
-
-func TestDashboardZoneVisibilityLabelsAndAdminLink(t *testing.T) {
-	for _, base := range basePaths {
-		for _, identity := range []fixed{{admin}, {user}} {
-			for _, lang := range []struct {
-				code, empty, hidden, link string
-			}{
-				{"de", "Keine Zone mit Ventil konfiguriert.", "%d Zonen ohne Ventil ausgeblendet.", "Zonen verwalten"},
-				{"en", "No zone with a valve configured.", "%d zones without a valve hidden.", "Manage zones"},
-			} {
-				res := get(t, newHandler(base, identity), base+"/", "Accept-Language", lang.code)
-				for _, want := range []string{
-					lang.empty, lang.hidden, `data-label-last-watered=`, `data-label-moisture=`,
-					base + `/static/zone-visibility.js`, base + `/static/dashboard.js`,
-					`data-zone-list aria-busy="true" tabindex="-1"`,
-				} {
-					if !strings.Contains(res.body, want) {
-						t.Errorf("base %q lang %s: missing %q", base, lang.code, want)
-					}
-				}
-				if strings.Index(res.body, `/static/zone-visibility.js`) > strings.Index(res.body, `/static/dashboard.js`) {
-					t.Error("zone visibility must load before dashboard")
-				}
-				if strings.Contains(res.body, `data-label-valve=`) || strings.Contains(res.body, `data-label-relay=`) {
-					t.Error("dashboard still exposes valve or relay labels")
-				}
-				link := `href="` + base + `/setup#zones" hx-boost="false">` + lang.link + `</a>`
-				if got := strings.Contains(res.body, link); got != identity.id.IsAdmin() {
-					t.Errorf("base %q lang %s admin %t: setup link present = %t", base, lang.code, identity.id.IsAdmin(), got)
 				}
 			}
 		}
@@ -152,7 +118,7 @@ func TestDashboardWeatherConfigOnlyExposesRainSettings(t *testing.T) {
 			if res.code != http.StatusOK {
 				t.Fatalf("base %q: %d %s", base, res.code, res.body)
 			}
-			if strings.TrimSpace(res.body) != `{"forecastDays":3,"moistureEnabled":true,"rainThresholdMm":2.5}` {
+			if strings.TrimSpace(res.body) != `{"rainThresholdMm":2.5,"forecastDays":3,"moistureEnabled":true}` {
 				t.Errorf("exposed dashboard config: %s", res.body)
 			}
 			if !strings.Contains(res.header.Get("Cache-Control"), "no-store") {
@@ -168,9 +134,9 @@ func TestDashboardWeatherConfigErrorsAndFallbacks(t *testing.T) {
 		status     int
 		want       string
 	}{
-		{"missing values", `{}`, http.StatusOK, `{"forecastDays":null,"moistureEnabled":true,"rainThresholdMm":null}`},
-		{"legacy rain threshold", `{"weather":{"rainAmountThreshold":4}}`, http.StatusOK, `{"forecastDays":null,"moistureEnabled":true,"rainThresholdMm":4}`},
-		{"moisture disabled", `{"moisture":{"enabled":false}}`, http.StatusOK, `{"forecastDays":null,"moistureEnabled":false,"rainThresholdMm":null}`},
+		{"missing values", `{}`, http.StatusOK, `{"rainThresholdMm":null,"forecastDays":null,"moistureEnabled":true}`},
+		{"legacy rain threshold", `{"weather":{"rainAmountThreshold":4}}`, http.StatusOK, `{"rainThresholdMm":4,"forecastDays":null,"moistureEnabled":true}`},
+		{"moisture disabled", `{"moisture":{"enabled":false}}`, http.StatusOK, `{"rainThresholdMm":null,"forecastDays":null,"moistureEnabled":false}`},
 		{"backend error", `failure`, http.StatusServiceUnavailable, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -232,19 +198,19 @@ func TestDashboardWeatherConfigErrorsAndFallbacks(t *testing.T) {
 	}
 }
 
-func TestDashboardConfigURLRejectsPathsAndCredentials(t *testing.T) {
+func TestBackendEndpointRejectsPathsAndCredentials(t *testing.T) {
 	for _, raw := range []string{
 		"http://backend.example/path",
 		"http://user:password@backend.example",
 		"http://backend.example?token=secret",
 		"file:///tmp/config",
 	} {
-		if _, err := dashboardConfigURL(raw); err == nil {
-			t.Errorf("dashboardConfigURL(%q) accepted unsafe URL", raw)
+		if _, err := backendEndpoint(raw, "/api/zones"); err == nil {
+			t.Errorf("backendEndpoint(%q) accepted unsafe URL", raw)
 		}
 	}
-	got, err := dashboardConfigURL("https://backend.example/")
+	got, err := backendEndpoint("https://backend.example/", "/api/settings/config")
 	if err != nil || got != "https://backend.example/api/settings/config" {
-		t.Errorf("dashboardConfigURL = %q, %v", got, err)
+		t.Errorf("backendEndpoint = %q, %v", got, err)
 	}
 }

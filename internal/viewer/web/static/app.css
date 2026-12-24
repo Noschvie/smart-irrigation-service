@@ -530,7 +530,7 @@ h1 { margin-bottom: 4px; font: 600 var(--fs-h1) / 1.2 var(--font-sans); letter-s
 .weather-current .weather-facts { margin-top: var(--space-3); }
 .weather-rules h3, .forecast-summary h3, .daily-forecast h3 { margin: 0 0 var(--space-2); font-size: var(--fs-h2); font-weight: 600; }
 .weather-rules p { margin-bottom: var(--space-2); }
-.dashboard-warning { padding: var(--space-3) var(--space-4); border: 1px solid var(--warning-line); border-radius: var(--radius-control); background: var(--warning-soft); color: var(--warning); font-size: var(--fs-body); font-weight: 500; }
+.dashboard-warning { margin-bottom: var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--warning-line); border-radius: var(--radius-control); background: var(--warning-soft); color: var(--warning); font-size: var(--fs-body); font-weight: 500; }
 .dashboard-warning[hidden] { display: none; }
 .forecast-summary, .daily-forecast { margin-top: var(--space-4); }
 .forecast-summary > p { color: var(--muted); font-size: var(--fs-body); }

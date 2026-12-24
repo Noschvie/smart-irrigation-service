@@ -25,6 +25,16 @@ backend) used [Semantic Versioning](https://semver.org/).
   blenden die Feuchteanzeigen bei deaktivierter Option aus.
 
 ### Changed
+- Viewer: Das Dashboard kommt fertig befuellt vom Server (#110, O-52). Zonen
+  und Wetter stehen beim Klick auf „Dashboard“ und beim Wechsel von anderen
+  Seiten sofort da, ohne „Wird geladen“ und ohne Layoutsprung.
+  Aktualisierungen tauschen nur geaenderte Teile aus. Dashboard und
+  Statusleiste teilen sich eine Live-Verbindung, die beim Seitenwechsel
+  bestehen bleibt; die Statusleiste zeigt dabei keinen Zwischenzustand mehr.
+  Die aktive Wintersperre erscheint als feststehender Hinweis in der
+  Zonenuebersicht statt fuer 8 Sekunden. Uhrzeiten des Dashboards folgen der
+  Zeitzone des Viewers (`TZ`, im Image `Europe/Vienna`) statt der des
+  Browsers.
 - Wall-Panel: Die Zeilen von „Naechste Stunden“ haben dieselbe Hoehe,
   Schriftgroessen und Abstaende wie die Tagesprognose; in schmalen Karten
   stehen Niederschlag und Wind ebenso untereinander.

@@ -6,98 +6,27 @@ package web
 
 import "github.com/Noschvie/smart-irrigation-service/internal/viewer/i18n"
 
-templ DashboardPage(meta PageMeta) {
+// DashboardPage arrives with its data (O-52): the browser shows zones and
+// weather in the first picture and only fetches changes afterwards.
+templ DashboardPage(meta PageMeta, view DashboardView) {
 	@Layout(meta) {
 		<div class="page-heading">
 			<div><h1>{ meta.Title }</h1></div>
 		</div>
 		<div
 			class="dashboard"
+			data-dashboard
 			data-base={ basePathFrom(ctx) }
 			data-csrf={ meta.Identity.CSRFToken }
-			data-locale={ string(meta.Lang) }
 			data-label-error={ i18n.Text(ctx, "dashboard.error") }
-			data-label-loading={ i18n.Text(ctx, "dashboard.loading") }
-			data-label-unavailable={ i18n.Text(ctx, "dashboard.unavailable") }
-			data-label-stale={ i18n.Text(ctx, "dashboard.stale") }
-			data-label-connected={ i18n.Text(ctx, "dashboard.connected") }
-			data-label-disconnected={ i18n.Text(ctx, "dashboard.disconnected") }
-			data-label-updated={ i18n.Text(ctx, "dashboard.updated") }
-			data-label-zone={ i18n.Text(ctx, "dashboard.zone") }
-			data-label-active={ i18n.Text(ctx, "dashboard.active") }
-			data-label-inactive={ i18n.Text(ctx, "dashboard.inactive") }
-			data-label-no-zones={ i18n.Text(ctx, "dashboard.no_zones") }
-			data-label-no-valve-zones={ i18n.Text(ctx, "dashboard.no_valve_zones") }
-			data-label-hidden-zone={ i18n.Text(ctx, "dashboard.hidden_zone") }
-			data-label-hidden-zones={ i18n.Text(ctx, "dashboard.hidden_zones") }
-			data-label-start={ i18n.Text(ctx, "dashboard.start") }
-			data-label-stop={ i18n.Text(ctx, "dashboard.stop") }
 			data-label-starting={ i18n.Text(ctx, "dashboard.starting") }
 			data-label-stopping={ i18n.Text(ctx, "dashboard.stopping") }
-			data-label-last-watered={ i18n.Text(ctx, "dashboard.last_watered") }
-			data-label-never={ i18n.Text(ctx, "dashboard.never") }
-			data-label-just-now={ i18n.Text(ctx, "dashboard.just_now") }
-			data-label-hours-ago={ i18n.Text(ctx, "dashboard.hours_ago") }
-			data-label-days-ago={ i18n.Text(ctx, "dashboard.days_ago") }
-			data-label-moisture={ i18n.Text(ctx, "dashboard.moisture") }
-			data-label-not-reported={ i18n.Text(ctx, "dashboard.not_reported") }
-			data-label-stop-confirm={ i18n.Text(ctx, "dashboard.stop_confirm") }
 			data-label-stop-result={ i18n.Text(ctx, "dashboard.stop_result") }
 			data-label-stop-none={ i18n.Text(ctx, "dashboard.stop_none") }
 			data-label-stop-failed={ i18n.Text(ctx, "dashboard.stop_failed") }
 			data-label-zone-failed={ i18n.Text(ctx, "dashboard.zone_failed") }
-			data-label-winter-active={ i18n.Text(ctx, "dashboard.winter_active") }
-			data-label-weather-unknown={ i18n.Text(ctx, "dashboard.weather_unknown") }
-			data-wall-condition-clear={ i18n.Text(ctx, "wall.condition.clear") }
-			data-wall-condition-partly-cloudy={ i18n.Text(ctx, "wall.condition.partly_cloudy") }
-			data-wall-condition-cloudy={ i18n.Text(ctx, "wall.condition.cloudy") }
-			data-wall-condition-fog={ i18n.Text(ctx, "wall.condition.fog") }
-			data-wall-condition-drizzle={ i18n.Text(ctx, "wall.condition.drizzle") }
-			data-wall-condition-rain={ i18n.Text(ctx, "wall.condition.rain") }
-			data-wall-condition-snow={ i18n.Text(ctx, "wall.condition.snow") }
-			data-wall-condition-thunderstorm={ i18n.Text(ctx, "wall.condition.thunderstorm") }
-			data-wall-condition-unknown={ i18n.Text(ctx, "wall.condition.unknown") }
-			data-label-weather-healthy={ i18n.Text(ctx, "dashboard.weather_healthy") }
-			data-label-weather-degraded={ i18n.Text(ctx, "dashboard.weather_degraded") }
-			data-label-weather-unavailable={ i18n.Text(ctx, "dashboard.weather_unavailable") }
-			data-label-weather-suspended={ i18n.Text(ctx, "dashboard.weather_suspended") }
-			data-label-weather-updated={ i18n.Text(ctx, "dashboard.weather_updated") }
-			data-label-weather-setup={ i18n.Text(ctx, "dashboard.weather_setup") }
-			data-label-weather-no-data={ i18n.Text(ctx, "dashboard.weather_no_data") }
-			data-label-weather-stale={ i18n.Text(ctx, "dashboard.weather_stale") }
-			data-label-weather-rain={ i18n.Text(ctx, "dashboard.weather_rain") }
-			data-label-weather-temperature={ i18n.Text(ctx, "dashboard.weather_temperature") }
-			data-label-weather-rules-only={ i18n.Text(ctx, "dashboard.weather_rules_only") }
-			data-label-rain-warning={ i18n.Text(ctx, "dashboard.rain_warning") }
-			data-label-rain-days={ i18n.Text(ctx, "dashboard.rain_days") }
-			data-label-rain-sum={ i18n.Text(ctx, "dashboard.rain_sum") }
-			data-label-rain-dry={ i18n.Text(ctx, "dashboard.rain_dry") }
-			data-label-rain-light={ i18n.Text(ctx, "dashboard.rain_light") }
-			data-label-rain-moderate={ i18n.Text(ctx, "dashboard.rain_moderate") }
-			data-label-rain-heavy={ i18n.Text(ctx, "dashboard.rain_heavy") }
-			data-label-rain-partial={ i18n.Text(ctx, "dashboard.rain_partial") }
-			data-label-forecast-unknown={ i18n.Text(ctx, "dashboard.forecast_unknown") }
-			data-label-hour={ i18n.Text(ctx, "dashboard.hour") }
-			data-label-humidity={ i18n.Text(ctx, "dashboard.humidity") }
-			data-label-wind={ i18n.Text(ctx, "dashboard.wind") }
-			data-label-provider={ i18n.Text(ctx, "dashboard.provider") }
-			data-label-updated-at={ i18n.Text(ctx, "dashboard.updated_at") }
-			data-label-rest={ i18n.Text(ctx, "dashboard.rest") }
-			data-label-websocket={ i18n.Text(ctx, "dashboard.websocket") }
-			data-label-weather-service={ i18n.Text(ctx, "dashboard.weather_service") }
-			data-label-mqtt={ i18n.Text(ctx, "dashboard.mqtt") }
-			data-label-mqtt-connected={ i18n.Text(ctx, "dashboard.mqtt_connected") }
-			data-label-mqtt-disconnected={ i18n.Text(ctx, "dashboard.mqtt_disconnected") }
-			data-label-mqtt-disabled={ i18n.Text(ctx, "dashboard.mqtt_disabled") }
-			data-label-winter={ i18n.Text(ctx, "dashboard.winter") }
-			data-label-winter-enabled={ i18n.Text(ctx, "dashboard.winter_enabled") }
-			data-label-winter-disabled={ i18n.Text(ctx, "dashboard.winter_disabled") }
-			data-label-forecast-empty={ i18n.Text(ctx, "dashboard.forecast_empty") }
-			data-label-no-weather={ i18n.Text(ctx, "dashboard.no_weather") }
-			data-label-weather-ok={ i18n.Text(ctx, "dashboard.weather_ok") }
 			data-label-weather-refreshed={ i18n.Text(ctx, "dashboard.weather_refreshed") }
 			data-label-weather-refresh-failed={ i18n.Text(ctx, "dashboard.weather_refresh_failed") }
-			data-label-valve-uncertain={ i18n.Text(ctx, "dashboard.valve_uncertain") }
 			data-label-start-accepted={ i18n.Text(ctx, "dashboard.start_accepted") }
 			data-label-stop-accepted={ i18n.Text(ctx, "dashboard.stop_accepted") }
 			data-label-device-confirmed={ i18n.Text(ctx, "dashboard.device_confirmed") }
@@ -105,88 +34,10 @@ templ DashboardPage(meta PageMeta) {
 			data-label-winter-locked={ i18n.Text(ctx, "dashboard.winter_locked") }
 			data-label-stop-unconfirmed={ i18n.Text(ctx, "dashboard.stop_unconfirmed") }
 			data-label-stop-failed-zones={ i18n.Text(ctx, "dashboard.stop_failed_zones") }
-			data-label-period-0={ i18n.Text(ctx, "dashboard.period_0") }
-			data-label-period-1={ i18n.Text(ctx, "dashboard.period_1") }
-			data-label-period-2={ i18n.Text(ctx, "dashboard.period_2") }
-			data-label-day-0={ i18n.Text(ctx, "dashboard.day_0") }
-			data-label-day-1={ i18n.Text(ctx, "dashboard.day_1") }
-			data-label-day-2={ i18n.Text(ctx, "dashboard.day_2") }
-			data-label-daily-unmarked={ i18n.Text(ctx, "dashboard.daily_unmarked") }
 		>
 			<div class="dashboard-feedback" role="status" aria-live="polite" data-feedback hidden></div>
-
-			<section class="panel dashboard-zones" aria-labelledby="zones-title">
-				<div class="section-heading">
-					<div>
-						<h2 id="zones-title">{ i18n.Text(ctx, "dashboard.zones") }</h2>
-						<p class="subtitle" data-zone-updated>{ i18n.Text(ctx, "dashboard.loading") }</p>
-					</div>
-					@Button(ButtonSpec{
-						Variant: ButtonDanger,
-						Label:   i18n.Text(ctx, "dashboard.stop_all"),
-						Attrs:   DialogTrigger("stop-all-dialog"),
-					})
-				</div>
-				<div class="zone-grid" data-zone-list aria-busy="true" tabindex="-1">
-					<p class="dashboard-empty">{ i18n.Text(ctx, "dashboard.loading") }</p>
-				</div>
-				if meta.Identity.IsAdmin() {
-					<p class="field-hint" data-hidden-zones hidden><span data-hidden-zones-count></span> <a href={ appURL(ctx, "/setup#zones") } hx-boost="false">{ i18n.Text(ctx, "dashboard.configure_zones") }</a></p>
-				}
-				<p class="field-hint">{ i18n.Text(ctx, "dashboard.zone_boundary") }</p>
-			</section>
-
-			<section class="panel dashboard-weather" aria-labelledby="weather-title">
-				<div class="section-heading">
-					<div>
-						<h2 id="weather-title">{ i18n.Text(ctx, "dashboard.weather_title") }</h2>
-						<p class="subtitle" data-weather-updated>{ i18n.Text(ctx, "dashboard.loading") }</p>
-					</div>
-					<div class="button-row">
-						@Button(ButtonSpec{
-							Variant: ButtonSecondary,
-							Label:   i18n.Text(ctx, "dashboard.refresh"),
-							Attrs:   templ.Attributes{"data-weather-refresh": ""},
-						})
-						<a class="button button-secondary" href={ appURL(ctx, "/rain") }>{ i18n.Text(ctx, "dashboard.forecast_details") }</a>
-					</div>
-				</div>
-				<div class="dashboard-warning" data-rain-warning role="status" hidden></div>
-				<div class="weather-grid">
-					<div class="weather-current">
-						<div class="weather-primary">
-							<span class="weather-icon" data-weather-icon aria-hidden="true">—</span>
-							<span class="weather-temperature" data-weather-temperature>—</span>
-						</div>
-						<p data-weather-description>{ i18n.Text(ctx, "dashboard.loading") }</p>
-						<p class="weather-location" data-weather-location>—</p>
-						<dl class="weather-facts">
-							<div><dt>{ i18n.Text(ctx, "dashboard.humidity") }</dt><dd data-weather-humidity>—</dd></div>
-							<div><dt>{ i18n.Text(ctx, "dashboard.wind") }</dt><dd data-weather-wind>—</dd></div>
-							<div><dt>{ i18n.Text(ctx, "dashboard.rain_24h") }</dt><dd data-weather-rain-24>—</dd></div>
-							<div><dt>{ i18n.Text(ctx, "dashboard.rain_48h") }</dt><dd data-weather-rain-48>—</dd></div>
-							<div><dt>{ i18n.Text(ctx, "dashboard.provider") }</dt><dd data-weather-provider>—</dd></div>
-						</dl>
-					</div>
-					<div class="weather-rules">
-						<h3>{ i18n.Text(ctx, "dashboard.weather_rules") }</h3>
-						<p data-weather-rule>{ i18n.Text(ctx, "dashboard.loading") }</p>
-						<p class="field-hint">{ i18n.Text(ctx, "dashboard.weather_rules_only") }</p>
-					</div>
-				</div>
-				<details class="forecast-summary">
-					<summary><h3>{ i18n.Text(ctx, "dashboard.next_24h") }</h3></summary>
-					<p data-rain-summary>{ i18n.Text(ctx, "dashboard.loading") }</p>
-					<div class="hourly-bars" data-hourly-bars role="group" aria-label={ i18n.Text(ctx, "dashboard.next_24h") }></div>
-					<p><a href={ appURL(ctx, "/rain") }>{ i18n.Text(ctx, "dashboard.forecast_details") }</a></p>
-				</details>
-				<details class="daily-forecast">
-					<summary><h3>{ i18n.Text(ctx, "dashboard.period_forecast") }</h3></summary>
-					<div class="daily-periods" data-daily-periods>{ i18n.Text(ctx, "dashboard.loading") }</div>
-					<p class="field-hint" data-daily-hint hidden>{ i18n.Text(ctx, "dashboard.daily_unmarked") }</p>
-				</details>
-			</section>
-
+			@dashboardZones(view.Zones)
+			@dashboardWeather(view.Weather)
 			@Dialog(DialogSpec{
 				ID:         "stop-all-dialog",
 				Title:      i18n.Text(ctx, "dashboard.stop_confirm_title"),
@@ -203,9 +54,166 @@ templ DashboardPage(meta PageMeta) {
 				</div>
 			}
 		</div>
-		<script src={ assetURL(ctx, meta.AssetVersion, "/static/zone-visibility.js") } defer></script>
-		<script src={ assetURL(ctx, meta.AssetVersion, "/static/dashboard.js") } defer></script>
 	}
+}
+
+// dashboardZones and dashboardWeather are part of the page and, alone, the
+// answers of /fragments/dashboard/... There is no second rendering in
+// JavaScript: dashboard.js replaces the elements with data-part whose
+// content changed and leaves everything else, such as buttons and opened
+// forecasts, as it is.
+templ dashboardZones(v ZonesView) {
+	<section class="panel dashboard-zones" aria-labelledby="zones-title" data-section="zones" data-state={ string(v.State) }>
+		<div class="section-heading">
+			<div>
+				<h2 id="zones-title">{ i18n.Text(ctx, "dashboard.zones") }</h2>
+				<p class="subtitle" data-part="zones-updated">{ v.updatedText(ctx) }</p>
+			</div>
+			@Button(ButtonSpec{
+				Variant: ButtonDanger,
+				Label:   i18n.Text(ctx, "dashboard.stop_all"),
+				Attrs:   DialogTrigger("stop-all-dialog"),
+			})
+		</div>
+		<div class="dashboard-warning" data-part="winter" role="status" hidden?={ !v.Winter }>
+			if v.Winter {
+				{ i18n.Text(ctx, "dashboard.winter_active") }
+			}
+		</div>
+		<div class="zone-grid" data-part="zones" data-zone-list tabindex="-1" aria-busy={ boolString(v.State == StatePending) }>
+			if text := v.emptyText(ctx); text != "" {
+				<p class="dashboard-empty">{ text }</p>
+			}
+			for _, zone := range v.visible() {
+				@zoneCard(zone, v)
+			}
+		</div>
+		if v.Admin {
+			<p class="field-hint" data-part="hidden-zones" hidden?={ v.hiddenCount() == 0 }>
+				<span>{ v.hiddenText(ctx) }</span>
+				<a href={ appURL(ctx, "/setup#zones") } hx-boost="false">{ i18n.Text(ctx, "dashboard.configure_zones") }</a>
+			</p>
+		}
+		<p class="field-hint">{ i18n.Text(ctx, "dashboard.zone_boundary") }</p>
+	</section>
+}
+
+templ zoneCard(zone Zone, v ZonesView) {
+	<article class="zone-card">
+		<div class="zone-card-heading">
+			<h3>{ zone.name(ctx) }</h3>
+			<div class="zone-card-badges">
+				if zone.Active {
+					@StatusBadge(StatusWarning, i18n.Text(ctx, "dashboard.active"))
+				} else {
+					@StatusBadge(StatusNeutral, i18n.Text(ctx, "dashboard.inactive"))
+				}
+				if zone.uncertain() {
+					@StatusBadge(StatusBad, i18n.Text(ctx, "dashboard.valve_uncertain"))
+				}
+			</div>
+		</div>
+		<div class="zone-card-row">
+			<div class="zone-facts">
+				@zoneFact(i18n.Text(ctx, "dashboard.last_watered"), zone.wateredText(ctx, v.Now))
+				if zone.showsMoisture() {
+					@zoneFact(i18n.Text(ctx, "dashboard.moisture"), zone.moistureText(ctx))
+				}
+			</div>
+			if zone.stoppable() {
+				@Button(ButtonSpec{Variant: ButtonSecondary, Label: i18n.Text(ctx, "dashboard.stop"), Attrs: zone.action(ctx, "stop")})
+			} else {
+				@Button(ButtonSpec{Variant: ButtonPrimary, Label: i18n.Text(ctx, "dashboard.start"), Attrs: zone.action(ctx, "start")})
+			}
+		</div>
+	</article>
+}
+
+templ zoneFact(label, value string) {
+	<span aria-label={ label + ": " + value }>{ value }</span>
+}
+
+templ dashboardWeather(v WeatherView) {
+	<section class="panel dashboard-weather" aria-labelledby="weather-title" data-section="weather" data-state={ string(v.State) }>
+		<div class="section-heading">
+			<div>
+				<h2 id="weather-title">{ i18n.Text(ctx, "dashboard.weather_title") }</h2>
+				<p class="subtitle" data-part="weather-updated">{ v.updatedText(ctx) }</p>
+			</div>
+			<div class="button-row">
+				@Button(ButtonSpec{
+					Variant: ButtonSecondary,
+					Label:   i18n.Text(ctx, "dashboard.refresh"),
+					Attrs:   templ.Attributes{"data-weather-refresh": ""},
+				})
+				<a class="button button-secondary" href={ appURL(ctx, "/rain") }>{ i18n.Text(ctx, "dashboard.forecast_details") }</a>
+			</div>
+		</div>
+		<div class="dashboard-warning" data-part="rain-warning" role="status" hidden?={ v.rainWarning(ctx) == "" }>{ v.rainWarning(ctx) }</div>
+		<div class="weather-grid" data-part="weather">
+			<div class="weather-current">
+				<div class="weather-primary">
+					<span class="weather-icon" aria-hidden="true">{ v.icon() }</span>
+					<span class="weather-temperature">{ v.value(ctx, v.Data.Current.V.Temperature, " °C") }</span>
+				</div>
+				<p>{ v.description(ctx) }</p>
+				<p class="weather-location">{ orNoValue(v.Data.Location) }</p>
+				<dl class="weather-facts">
+					<div><dt>{ i18n.Text(ctx, "dashboard.humidity") }</dt><dd>{ v.value(ctx, v.Data.Current.V.Humidity, " %") }</dd></div>
+					<div><dt>{ i18n.Text(ctx, "dashboard.wind") }</dt><dd>{ v.value(ctx, v.Data.Current.V.WindSpeed, " km/h") }</dd></div>
+					<div><dt>{ i18n.Text(ctx, "dashboard.rain_24h") }</dt><dd>{ v.value(ctx, v.Data.History.V.RainLast24h, " mm") }</dd></div>
+					<div><dt>{ i18n.Text(ctx, "dashboard.rain_48h") }</dt><dd>{ v.value(ctx, v.Data.History.V.RainLast48h, " mm") }</dd></div>
+					<div><dt>{ i18n.Text(ctx, "dashboard.provider") }</dt><dd>{ orNoValue(v.Data.Provider) }</dd></div>
+				</dl>
+			</div>
+			<div class="weather-rules">
+				<h3>{ i18n.Text(ctx, "dashboard.weather_rules") }</h3>
+				<p>{ v.ruleText(ctx) }</p>
+				<p class="field-hint">{ i18n.Text(ctx, "dashboard.weather_rules_only") }</p>
+			</div>
+		</div>
+		<details class="forecast-summary">
+			<summary><h3>{ i18n.Text(ctx, "dashboard.next_24h") }</h3></summary>
+			<div data-part="hourly">
+				<p>{ v.rainSummary(ctx) }</p>
+				<div class="hourly-bars" role="group" aria-label={ i18n.Text(ctx, "dashboard.next_24h") }>
+					if v.State == StateReady && len(v.hours()) == 0 {
+						<p class="field-hint">{ i18n.Text(ctx, "dashboard.forecast_empty") }</p>
+					}
+					for _, hour := range v.hours() {
+						<div class="hourly-bar">
+							<span class="hourly-bar-time">{ hour.Clock }</span>
+							<progress max="15" { hour.progress(ctx)... }></progress>
+							<span class="hourly-bar-value">{ formatValue(i18n.From(ctx), hour.Rain, " mm") }</span>
+						</div>
+					}
+				</div>
+			</div>
+			<p><a href={ appURL(ctx, "/rain") }>{ i18n.Text(ctx, "dashboard.forecast_details") }</a></p>
+		</details>
+		<details class="daily-forecast">
+			<summary><h3>{ i18n.Text(ctx, "dashboard.period_forecast") }</h3></summary>
+			<div data-part="daily">
+				<div class="daily-periods">
+					for _, period := range v.periods(ctx) {
+						<article class="daily-period">
+							<h4>{ period.Title }</h4>
+							if period.Range != "" {
+								<p class="daily-period-range">{ period.Range }</p>
+							}
+							<p>{ period.Value }</p>
+						</article>
+					}
+					if len(v.periods(ctx)) == 0 {
+						{ v.missingText(ctx) }
+					}
+				</div>
+				if v.unmarkedDaily() {
+					<p class="field-hint">{ i18n.Text(ctx, "dashboard.daily_unmarked") }</p>
+				}
+			</div>
+		</details>
+	</section>
 }
 
 templ RainForecastPage(meta PageMeta) {

@@ -375,18 +375,30 @@ gibt beiden Rollen nur `rainThresholdMm`, `forecastDays` und den globalen
 Schalter `moistureEnabled` weiter, ohne Provider- oder Zugangsdaten
 (O-11, O-32). Die Hilfe verwendet denselben Endpunkt fuer den MQTT-Hinweis.
 
-Aktualisierung (8.2, O-33): Zonen alle 30 Sekunden, nach Aktionen nach etwa
-2 Sekunden und live per WebSocket (`zone_update`, `moisture_update`); Wetter
-alle 5 Minuten; MQTT-Status und Wintersperre alle 30 Sekunden und MQTT
-zusaetzlich nach `mqtt_status`. Nach Verbindungsabbruch oder Close-Code
-`1013` verbindet sich die Seite nach 5 Sekunden neu und gleicht die Zonen per
-REST ab; nach `1008` oder `401` fuehrt sie zur Anmeldung (O-25). Beim
-Verlassen der Seite (HTMX-Navigation) enden Timer und Verbindung; nach
-Ruhezustand oder Tab-Wechsel wird neu geladen, ohne doppelte Timer.
+**Auslieferung und Aktualisierung (8.2, O-33, O-52):** Die Seite kommt mit
+Zonen, Wintersperre und Wetter vom Server. Der Viewer liest das Backend dafuer
+parallel und ohne Zwischenspeicher und wartet hoechstens 1 Sekunde; was fehlt,
+erscheint als "Wird geladen" und wird nachgeladen. Der Wetterabruf laeuft
+dabei weiter (gemeinsam fuer alle Seiten), weil das Backend einen Abbruch als
+Ausfall des Wetterdienstes wertet. Die Darstellung liegt allein in
+`dashboard.templ`; `dashboard.js` holt dieselben Abschnitte ueber
+`BASE_PATH/fragments/dashboard/zones` bzw. `.../weather` und ersetzt nur
+Elemente mit `data-part`, deren Inhalt sich geaendert hat. Zonen und
+Wintersperre: alle 30 Sekunden, nach Aktionen sofort und nach etwa 2 Sekunden,
+bei `zone_update`, `moisture_update` und `zone_error` sowie nach Verbindungsauf-
+und -abbau. Wetter: alle 5 Minuten. Scheitert der Abruf der Zonen, bleibt der
+letzte Stand mit Fehlermeldung stehen. Uhrzeiten stehen in der Zeitzone des
+Viewers (`TZ`, im Image `Europe/Vienna`); sie muss der des Backends
+entsprechen.
+
+Live-Ereignisse kommen ueber die seitenuebergreifende WebSocket-Verbindung der
+Statusleiste (`services.js`, Ereignis `viewer:live`), die beim Seitenwechsel
+bestehen bleibt. Nach Verbindungsabbruch oder Close-Code `1013` verbindet sie
+sich nach 5 Sekunden neu; nach `1008` oder `401` fuehrt die Seite zur Anmeldung
+(O-25). Beim Verlassen des Dashboards (HTMX-Navigation) enden dessen Timer; nach
+Ruhezustand oder Tab-Wechsel werden Verbindung und Daten erneuert.
 Die Services-Seite fragt REST, Wetter, MQTT und Wintersperre alle 30 Sekunden
-ab; MQTT wird auch nach `mqtt_status` aktualisiert. Die seitenuebergreifende
-WebSocket-Verbindung fuer die Statusleiste verbindet sich nach einem
-Abbruch erneut.
+ab; MQTT wird auch nach `mqtt_status` aktualisiert.
 
 Die Seite `/rain` (6.1) laedt `GET /api/weather/forecast-hourly` beim
 Einstieg und auf Knopfdruck (vorher `POST /api/weather/refresh`), ohne
@@ -402,10 +414,12 @@ stuendlichen Daten", nicht als leere Prognose.
 
 Automatisch geprueft: Handler-Tests fuer beide Ansichten, Rollen,
 Unterpfad und den Konfigurationsfilter einschliesslich JSON-Fehlern ohne
-Backend-Aufruf (`dashboard_test.go`); Browser-Tests mit Node fuer Laden,
-Status, Regenwarnung, Prognosefenster, unklare Ventile, Start/Stopp mit CSRF,
-Wintersperre, globalen Stopp mit Teilergebnissen, Wetter-Refresh und
-`mqtt_status` (`test/viewer/dashboard.test.js`) sowie fuer die
+Backend-Aufruf (`dashboard_test.go`); Darstellung von Zonen, Wintersperre,
+Regenwarnung, Prognosefenstern und fehlenden Werten sowie langsames oder
+fehlendes Backend (`dashboard_render_test.go`); Browser-Tests mit Node fuer den
+Austausch geaenderter Teile, Fokus, Live-Ereignisse, Start/Stopp mit CSRF,
+Wintersperre, globalen Stopp mit Teilergebnissen und Wetter-Refresh
+(`test/viewer/dashboard.test.js`) sowie fuer die
 Regenvorhersage (`test/viewer/rain-forecast.test.js`). Die visuelle
 Pruefung auf den Referenzgroessen und in beiden Themes hat der Product Owner
 am 2026-12-10 abgenommen; die Gesamtabnahme folgt in Schritt 11.

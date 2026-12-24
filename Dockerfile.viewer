@@ -36,7 +36,9 @@ COPY --from=build /out/viewer /usr/local/bin/viewer
 # UID/GID 1000 like the backend (#97); the viewer writes no files, so no
 # passwd entry is needed.
 USER 1000:1000
-ENV IRRIGATION_VIEWER_LISTEN_ADDR=:8080
+# TZ as in the backend image: the time zone of server-rendered times.
+ENV IRRIGATION_VIEWER_LISTEN_ADDR=:8080 \
+    TZ=Europe/Vienna
 EXPOSE 8080
 # The binary queries its own /healthz (no shell or wget in the image).
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \

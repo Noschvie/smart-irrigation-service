@@ -19,6 +19,11 @@
 		item.textContent = value;
 	}
 
+	// The dashboard follows the same connection (O-52).
+	function publish(type, message) {
+		document.dispatchEvent(new CustomEvent("viewer:live", { detail: { type, message } }));
+	}
+
 	function renderLive() {
 		const footer = document.querySelector("[data-live-status]");
 		if (footer) {
@@ -51,13 +56,20 @@
 			if (socket !== current) return;
 			liveState = "connected";
 			renderLive();
+			publish("open");
 		});
 		current.addEventListener("message", event => {
+			if (socket !== current) return;
+			let message;
 			try {
-				if (JSON.parse(event.data).type === "mqtt_status") refreshServices();
+				message = JSON.parse(event.data);
 			} catch (error) {
 				console.error("Invalid live status message", error);
+				return;
 			}
+			if (!message || typeof message !== "object") return;
+			if (message.type === "mqtt_status") refreshServices();
+			publish("message", message);
 		});
 		current.addEventListener("close", event => {
 			if (socket !== current) return;
@@ -66,7 +78,10 @@
 			renderLive();
 			if (event.code === 1008) {
 				signIn(footer.dataset.base);
-			} else if (!ended && !document.hidden) {
+				return;
+			}
+			publish("close");
+			if (!ended && !document.hidden) {
 				retry = window.setTimeout(connect, 5000);
 			}
 		});
@@ -75,6 +90,16 @@
 			liveState = "disconnected";
 			renderLive();
 		});
+	}
+
+	// reconnect replaces the connection: after standby it may be dead without
+	// a close event. The shown state only changes if the new one fails.
+	function reconnect() {
+		if (ended || document.hidden) return;
+		const previous = socket;
+		socket = null;
+		previous?.close();
+		connect();
 	}
 
 	async function refreshServices() {
@@ -151,9 +176,16 @@
 	document.addEventListener("visibilitychange", () => {
 		if (!document.hidden) {
 			refreshServices();
-			connect();
+			reconnect();
 		}
 	});
-	window.addEventListener("online", () => { refreshServices(); connect(); });
-	window.addEventListener("pageshow", event => { if (event.persisted) init(); });
+	// The status bar arrives as "loading"; show the known state before the
+	// browser paints the new page.
+	document.addEventListener("htmx:afterSwap", renderLive);
+	window.addEventListener("online", () => { refreshServices(); reconnect(); });
+	window.addEventListener("pageshow", event => {
+		if (!event.persisted) return;
+		init();
+		reconnect();
+	});
 })();

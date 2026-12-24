@@ -7,12 +7,8 @@ package web
 import (
 	"context"
 	"encoding/json"
-	"errors"
-	"io"
 	"math"
 	"net/http"
-	"net/url"
-	"strings"
 	"time"
 )
 
@@ -35,95 +31,55 @@ type dashboardBackendConfig struct {
 	} `json:"moisture"`
 }
 
-// dashboardWeatherConfig exposes the rain threshold, forecast horizon and
-// moisture switch to GUI users. The backend's public configuration is fetched
-// server-side because irrigation-users may not read the full setup.
-func (h *handler) dashboardWeatherConfig(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-store")
-	target, err := dashboardConfigURL(h.BackendURL)
-	if err != nil {
-		h.Logger.Error("dashboard weather configuration URL is invalid", "error", err)
-		writeAPIError(w, r, http.StatusBadGateway, "api.error.backend", h.Logger)
-		return
-	}
+// rainConfig is the part of the backend configuration that both roles may
+// see (O-11, O-32); nil means unknown and never leads to a rain warning.
+type rainConfig struct {
+	ThresholdMm     *float64 `json:"rainThresholdMm"`
+	ForecastDays    *float64 `json:"forecastDays"`
+	MoistureEnabled bool     `json:"moistureEnabled"`
+}
 
-	ctx, cancel := context.WithTimeout(r.Context(), dashboardConfigTimeout)
-	defer cancel()
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
-	if err != nil {
-		h.Logger.Error("creating dashboard weather configuration request failed", "error", err)
-		writeAPIError(w, r, http.StatusBadGateway, "api.error.backend", h.Logger)
-		return
-	}
-	client := &http.Client{
-		Timeout: dashboardConfigTimeout,
-		CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
-			return http.ErrUseLastResponse
-		},
-	}
-	response, err := client.Do(request)
-	if err != nil {
-		h.Logger.Error("loading dashboard weather configuration failed", "error", err)
-		writeAPIError(w, r, http.StatusBadGateway, "api.error.backend", h.Logger)
-		return
-	}
-	defer response.Body.Close()
-	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
-		h.Logger.Error("dashboard weather configuration request returned an error", "status", response.StatusCode)
-		writeAPIError(w, r, http.StatusBadGateway, "api.error.backend", h.Logger)
-		return
-	}
-	body, err := io.ReadAll(io.LimitReader(response.Body, 1<<20))
-	if err != nil {
-		h.Logger.Error("reading dashboard weather configuration failed", "error", err)
-		writeAPIError(w, r, http.StatusBadGateway, "api.error.backend", h.Logger)
-		return
-	}
+// loadRainConfig reads the backend's configuration server-side because
+// irrigation-users may not read the full setup.
+func (h *handler) loadRainConfig(ctx context.Context) (rainConfig, error) {
 	var config dashboardBackendConfig
-	if err := json.Unmarshal(body, &config); err != nil {
-		h.Logger.Error("decoding dashboard weather configuration failed", "error", err)
-		writeAPIError(w, r, http.StatusBadGateway, "api.error.backend", h.Logger)
-		return
+	if err := h.readBackend(ctx, "/api/settings/config", &config); err != nil {
+		return rainConfig{}, err
 	}
 	threshold := config.Weather.Rain.ThresholdMm
 	if threshold == nil {
 		threshold = config.Weather.RainAmountThreshold
 	}
-	if !validDashboardNumber(threshold) {
+	if !validDashboardNumber(threshold) || *threshold < 0 {
 		threshold = nil
 	}
 	days := config.Weather.Rain.ForecastDays
 	if !validDashboardNumber(days) || *days < 1 || *days > 5 || math.Trunc(*days) != *days {
 		days = nil
 	}
-	if threshold != nil && *threshold < 0 {
-		threshold = nil
-	}
-	moistureEnabled := true
-	if config.Moisture.Enabled != nil {
-		moistureEnabled = *config.Moisture.Enabled
-	}
-	if err := json.NewEncoder(w).Encode(map[string]any{
-		"rainThresholdMm": threshold,
-		"forecastDays":    days,
-		"moistureEnabled": moistureEnabled,
-	}); err != nil {
-		h.Logger.Error("writing dashboard weather configuration failed", "error", err)
-	}
+	return rainConfig{
+		ThresholdMm:     threshold,
+		ForecastDays:    days,
+		MoistureEnabled: config.Moisture.Enabled == nil || *config.Moisture.Enabled,
+	}, nil
 }
 
-func dashboardConfigURL(backendURL string) (string, error) {
-	target, err := url.Parse(backendURL)
-	if err != nil || target.Host == "" || target.User != nil ||
-		(target.Scheme != "http" && target.Scheme != "https") ||
-		target.RawQuery != "" || target.ForceQuery || target.Fragment != "" ||
-		strings.ContainsAny(backendURL, "?#") ||
-		(target.Path != "" && target.Path != "/") {
-		return "", errors.New("backend URL must be an HTTP(S) origin")
+// dashboardWeatherConfig exposes the rain threshold, forecast horizon and
+// moisture switch to GUI users (O-32); the help page reads it.
+func (h *handler) dashboardWeatherConfig(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), dashboardConfigTimeout)
+	defer cancel()
+	config, err := h.loadRainConfig(ctx)
+	if err != nil {
+		h.Logger.Error("loading dashboard weather configuration failed", "error", err)
+		writeAPIError(w, r, http.StatusBadGateway, "api.error.backend", h.Logger)
+		return
 	}
-	target.Path = "/api/settings/config"
-	return target.String(), nil
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	if err := json.NewEncoder(w).Encode(config); err != nil {
+		h.Logger.Error("writing dashboard weather configuration failed", "error", err)
+	}
 }
 
 func validDashboardNumber(value *float64) bool {
