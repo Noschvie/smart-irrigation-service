@@ -330,15 +330,16 @@ func TestSetupZoneTabLayout(t *testing.T) {
 	}
 }
 
-func TestPlanningScriptsLoadedOnceInShell(t *testing.T) {
-	for _, path := range []string{"/", "/sequences", "/schedules"} {
+// Scripts in the body would run again with every boosted navigation.
+func TestPageScriptsLoadedOnceInShell(t *testing.T) {
+	for _, path := range []string{"/", "/sequences", "/schedules", "/setup"} {
 		res := get(t, newHandler("/irrigation", fixed{admin}), "/irrigation"+path)
 		headEnd := strings.Index(res.body, "</head>")
 		if res.code != http.StatusOK || headEnd < 0 {
 			t.Fatalf("%s: invalid response %d", path, res.code)
 		}
 		previous := -1
-		for _, script := range []string{"/static/schedule-time.js", "/static/confirm-dialog.js", "/static/planning.js"} {
+		for _, script := range []string{"/static/initial-data.js", "/static/schedule-time.js", "/static/confirm-dialog.js", "/static/planning.js", "/static/zone-visibility.js", "/static/setup.js", "/static/services.js"} {
 			index := strings.Index(res.body, script)
 			if strings.Count(res.body, script) != 1 || index <= previous || index >= headEnd {
 				t.Errorf("%s: %s must occur once in the head in dependency order", path, script)

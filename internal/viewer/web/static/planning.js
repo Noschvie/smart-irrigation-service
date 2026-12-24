@@ -94,6 +94,10 @@ function initPlanning() {
 	};
 
 	async function request(path, options = {}) {
+		if (!options.method) {
+			const initial = globalThis.ViewerInitial?.take(path);
+			if (initial !== undefined) return initial;
+		}
 		const response = await fetch(`${base}${path}`, {
 			credentials: "same-origin", cache: "no-store",
 			...options,
@@ -430,5 +434,7 @@ function initPlanning() {
 	load();
 }
 document.addEventListener("DOMContentLoaded", initPlanning);
+// after a boosted navigation, before the browser paints the new page
+document.addEventListener("htmx:afterSwap", initPlanning);
 document.addEventListener("htmx:afterSettle", initPlanning);
 }

@@ -37,6 +37,9 @@ backend) used [Semantic Versioning](https://semver.org/).
   Browsers.
 - Viewer: Auch die 24-h-Regenvorhersage kommt fertig befuellt vom Server
   (#110, O-52); „Aktualisieren“ tauscht nur geaenderte Teile aus.
+- Viewer: Sequenzen, Zeitplaene, Services und Einstellungen bringen ihre
+  ersten Daten mit (#110, O-53) und erscheinen ohne „Wird geladen“ und ohne
+  Layoutsprung.
 - Wall-Panel: Die Zeilen von „Naechste Stunden“ haben dieselbe Hoehe,
   Schriftgroessen und Abstaende wie die Tagesprognose; in schmalen Karten
   stehen Niederschlag und Wind ebenso untereinander.
@@ -52,6 +55,8 @@ backend) used [Semantic Versioning](https://semver.org/).
   die Planungseditoren zeigen weiterhin alle Zonen.
 
 ### Fixed
+- Viewer: Die Einstellungen blieben beim zweiten Aufruf ueber die Navigation
+  bei „Wird geladen“ stehen, bis die Seite neu geladen wurde.
 - Wall-Panel: In schmalen Karten (iPad quer mit vier Karten) brechen
   Temperaturen der Tagesprognose nicht mehr mitten im Wert um und
   ueberlappen den Niederschlag nicht mehr; Niederschlag und Wind stehen dort

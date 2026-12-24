@@ -172,9 +172,14 @@ const SetupModel = (() => {
 
 if (typeof module !== "undefined" && module.exports) module.exports = SetupModel;
 
-if (typeof document !== "undefined") (() => {
+// The script is loaded once with the shell; a boosted navigation only replaces
+// the body, so every new settings page is initialized on its own.
+const initializedSetupPages = new WeakSet();
+
+function initSetupPage() {
 	const root = document.querySelector(".setup-page[data-base]");
-	if (!root) return;
+	if (!root || initializedSetupPages.has(root)) return;
+	initializedSetupPages.add(root);
 	const t = key => root.dataset[key];
 	const base = t("base");
 	const csrf = t("csrf");
@@ -243,6 +248,10 @@ if (typeof document !== "undefined") (() => {
 	});
 
 	async function request(path, options = {}) {
+		if (!options.method) {
+			const initial = globalThis.ViewerInitial?.take(path);
+			if (initial !== undefined) return initial;
+		}
 		const response = await fetch(`${base}${path}`, {
 			credentials: "same-origin", cache: "no-store",
 			...options,
@@ -884,4 +893,10 @@ if (typeof document !== "undefined") (() => {
 	}));
 	const lockTimer = window.setInterval(refreshControlLocks, 10000);
 	load();
-})();
+}
+
+if (typeof document !== "undefined") {
+	initSetupPage();
+	document.addEventListener("htmx:afterSwap", initSetupPage);
+	document.addEventListener("htmx:afterSettle", initSetupPage);
+}

@@ -4,10 +4,15 @@
 
 package web
 
-import "github.com/Noschvie/smart-irrigation-service/internal/viewer/i18n"
+import (
+	"encoding/json"
 
-templ PlanningPage(meta PageMeta, key string) {
+	"github.com/Noschvie/smart-irrigation-service/internal/viewer/i18n"
+)
+
+templ PlanningPage(meta PageMeta, key string, initial map[string]json.RawMessage) {
 	@Layout(meta) {
+		@templ.JSONScript("initial-data", initial)
 		<div class="page-heading">
 			<div><h1>{ meta.Title }</h1></div>
 		</div>

@@ -4,10 +4,15 @@
 
 package web
 
-import "github.com/Noschvie/smart-irrigation-service/internal/viewer/i18n"
+import (
+	"encoding/json"
 
-templ SetupPage(meta PageMeta) {
+	"github.com/Noschvie/smart-irrigation-service/internal/viewer/i18n"
+)
+
+templ SetupPage(meta PageMeta, initial map[string]json.RawMessage) {
 	@Layout(meta) {
+		@templ.JSONScript("initial-data", initial)
 		<div class="page-heading"><div><h1>{ meta.Title }</h1></div></div>
 		<div class="dashboard setup-page"
 			data-base={ basePathFrom(ctx) }
@@ -216,8 +221,5 @@ templ SetupPage(meta PageMeta) {
 				</div>
 			}
 		</div>
-		<script src={ assetURL(ctx, meta.AssetVersion, "/static/confirm-dialog.js") } defer></script>
-		<script src={ assetURL(ctx, meta.AssetVersion, "/static/zone-visibility.js") } defer></script>
-		<script src={ assetURL(ctx, meta.AssetVersion, "/static/setup.js") } defer></script>
 	}
 }

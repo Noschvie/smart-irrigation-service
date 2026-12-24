@@ -88,7 +88,7 @@ function planningPage(kind) {
 	return { root, ...parts };
 }
 
-function navigationEnvironment(initialPage = null) {
+function navigationEnvironment(initialPage = null, initial = {}) {
 	const listeners = {};
 	let page = initialPage;
 	const document = {
@@ -108,7 +108,8 @@ function navigationEnvironment(initialPage = null) {
 		return { status: 200, ok: true, json: async () => replies[endpoint] };
 	};
 	const source = fs.readFileSync(path.join(__dirname, "../../internal/viewer/web/static/planning.js"), "utf8");
-	vm.runInNewContext(source, { document, fetch, ScheduleTime: scheduleTime });
+	const ViewerInitial = { take(path) { const answer = initial[path]; delete initial[path]; return answer; } };
+	vm.runInNewContext(source, { document, fetch, ScheduleTime: scheduleTime, ViewerInitial });
 	return {
 		calls, replies,
 		navigate(next) { page = next; },
@@ -214,4 +215,13 @@ test("confirmation resolves true only by the confirm button and returns the focu
 	assert.equal(second.parts["[data-confirm-hint]"].hidden, true);
 	second.close(); // Escape or the cancel button
 	assert.equal(await cancelled, false);
+});
+
+test("answers that came with the page are not requested again", async () => {
+	const sequences = planningPage("sequences");
+	const env = navigationEnvironment(sequences, { "/api/sequences": [] });
+	env.dispatch("htmx:afterSwap");
+	await settlePlanning();
+	assert.deepEqual(env.calls, ["/api/zones"]);
+	assert.equal(sequences["[data-list]"].children[0].textContent, "Keine Sequenzen");
 });
