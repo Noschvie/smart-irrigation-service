@@ -41,6 +41,7 @@ const (
 	EnvMQTTUsername      = "IRRIGATION_MQTT_USERNAME"
 	EnvMQTTPassword      = "IRRIGATION_MQTT_PASSWORD"
 	EnvMQTTBaseTopic     = "IRRIGATION_MQTT_BASE_TOPIC"
+	EnvAppriseURL        = "IRRIGATION_APPRISE_URL"
 )
 
 // Defaults match the container layout: one writable volume at /data.
@@ -87,6 +88,9 @@ type Config struct {
 	// they are never read from or written to the application JSON file.
 	Loxone appconfig.Loxone
 	MQTT   appconfig.MQTT
+	// AppriseURL is the notify address of the Apprise API server (#116);
+	// empty: no notifications.
+	AppriseURL string
 }
 
 // Load reads and validates the configuration. All errors are reported
@@ -158,6 +162,15 @@ func Load(getenv func(string) string) (*Config, error) {
 		errs = append(errs, fmt.Errorf("%s must be a publishable MQTT topic prefix without wildcards", EnvMQTTBaseTopic))
 	}
 
+	if v := get(EnvAppriseURL, ""); v != "" {
+		// The value is not repeated: it may hold credentials.
+		if u, ok := appriseURL(v); ok {
+			cfg.AppriseURL = u
+		} else {
+			errs = append(errs, fmt.Errorf("%s must be an HTTP(S) URL such as http://apprise:8000", EnvAppriseURL))
+		}
+	}
+
 	if _, port, err := net.SplitHostPort(cfg.ListenAddr); err != nil || port == "" {
 		errs = append(errs, fmt.Errorf("%s: %q is not host:port", EnvListenAddr, cfg.ListenAddr))
 	}
@@ -208,6 +221,19 @@ func Load(getenv func(string) string) (*Config, error) {
 		return nil, err
 	}
 	return cfg, nil
+}
+
+// appriseURL checks the address of the Apprise API server; without a path
+// it becomes the address of its stateless notify endpoint.
+func appriseURL(v string) (string, bool) {
+	u, err := url.Parse(v)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || !validHostPort(u.Host) || u.Fragment != "" {
+		return "", false
+	}
+	if u.Path == "" || u.Path == "/" {
+		u.Path = "/notify"
+	}
+	return u.String(), true
 }
 
 func validMQTTBroker(broker string) bool {

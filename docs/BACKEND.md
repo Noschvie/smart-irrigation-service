@@ -68,9 +68,10 @@ Rueckfall-Anleitung und ihr Stand vor der Stilllegung sind in
 | `IRRIGATION_MQTT_USERNAME` | leer | Optionaler MQTT-Benutzername |
 | `IRRIGATION_MQTT_PASSWORD` | leer | Optionales MQTT-Passwort |
 | `IRRIGATION_MQTT_BASE_TOPIC` | `irrigation` | MQTT-Basis-Topic ohne Wildcards `+`/`#` |
+| `IRRIGATION_APPRISE_URL` | leer | Adresse des Apprise-API-Servers fuer Benachrichtigungen, z. B. `http://apprise:8000`; leer: keine Benachrichtigungen |
 
 Ungueltige Werte verhindern den Start; alle Fehler werden gemeinsam gemeldet.
-Loxone- und MQTT-Einstellungen werden ausschliesslich aus diesen
+Loxone-, MQTT- und Apprise-Adressen werden ausschliesslich aus diesen
 Umgebungsvariablen geladen und weder in der App-Konfiguration noch im Backup
 gespeichert.
 
@@ -979,6 +980,71 @@ Ohne Verbindung antworten alle vier Routen mit 503.
 der Zonen und der aktivierten Zonen je Steuerungsart, `mqtt_required` und
 `mqtt_connected`; im Node-Backend war die Route durch
 `GET /api/zones/{id}` verdeckt (NODE-02).
+
+## Benachrichtigung ueber Apprise (#116)
+
+Bei Stoerungen schickt das Backend eine kurze HTTP-Meldung an einen
+[Apprise-API-Server](https://github.com/caronc/apprise-api). Apprise stellt
+sie zu, zunaechst per E-Mail ueber den lokalen SMTP-Relay. Empfaenger und
+Zugangsdaten stehen nur in Apprise. Ohne `IRRIGATION_APPRISE_URL` ist die
+Benachrichtigung aus.
+
+| Ereignis | Option | Standard | Wann |
+|---|---|---|---|
+| Ventilfehler | `valveFailure` | an | jeder Schaltfehler nach BE-02 (Start, Stopp, Interlock) sowie Start, Zonen- und Globalstopp, die das Geraet nicht bestaetigt |
+| Wetterausfall | `weatherOutage` | an | Automatik ausgesetzt, weil seit 2 Stunden Wetterdaten fehlen; Entwarnung, sobald sie wieder da sind |
+| Lauf unterbrochen | `runInterrupted` | an | ein Neustart oder Absturz des Backends hat einen Lauf beendet; gemeldet beim naechsten Start, je Lauf einmal |
+| Daily-Check | `dailyCheck` | aus | Ergebnis jedes automatischen Daily-Checks |
+
+Die Auswahl steht in den Fachoptionen `app.notifications.*`
+(`{"notifications":{"dailyCheck":true}}` ueber `POST /api/settings/config`,
+nicht gesendete Ereignisse bleiben unveraendert) und wirkt sofort. Aeltere
+Datenbanken und Backups ohne die Optionen erhalten den Standard; umgekehrt
+lehnt eine aeltere Backend-Version Datenbanken und Backups mit den Optionen
+ab, wie schon bei `app.moisture.enabled`.
+
+**Zustellung.** Der Versand laeuft getrennt von der Ventilsteuerung und haelt
+sie nie auf. Scheitert der erste Versuch, folgen 3 Wiederholungen im Abstand
+von 2 Minuten; danach wird die Meldung verworfen und als Fehler protokolliert
+(`notification not delivered, given up`). Wartende Meldungen liegen nur im
+Speicher und gehen bei einem Neustart verloren. Als Erfolg gilt nur HTTP 200.
+Apprise antwortet mit 424, sobald ein Ziel scheitert: Bei mehreren Zielen kann
+eine Wiederholung auf den schon belieferten Kanaelen doppelt ankommen. Die
+Adresse erscheint weder im Log noch in API-Antworten.
+
+**Zusammenfassen.** Derselbe Ventilfehler derselben Zone wird sofort gemeldet,
+Wiederholungen innerhalb einer Stunde werden gezaehlt und am Ende der Stunde
+in einer Meldung zusammengefasst. Fallen mehrere Zonen aus, etwa weil MQTT
+nicht verbunden ist, kommt je Zone eine Meldung.
+
+**Wetterausfall.** Das Backend prueft den Wetterstatus jede Minute. Bei
+aktiver Wintersperre und waehrend einer Pause (#117) wird kein Ausfall
+gemeldet, weil die Automatik ohnehin ruht; dauert er danach noch an, folgt die
+Meldung. Nach einem Neustart waehrend eines Ausfalls beginnen die 2 Stunden neu;
+eine Entwarnung fuer den Ausfall davor entfaellt.
+
+**Testnachricht.** `POST /api/notifications/test` sendet einmal ohne
+Wiederholung: 200 bei Erfolg, 400 ohne `IRRIGATION_APPRISE_URL`, 502 mit
+Grund, wenn Apprise oder ein Ziel nicht erreichbar ist.
+
+**Einrichten.** In der `.env` neben `docker-compose.yml`:
+
+```sh
+IRRIGATION_APPRISE_URL=http://apprise:8000
+APPRISE_STATELESS_URLS=mailto://relay.lan:25?from=bewaesserung@example.at&to=du@example.at
+```
+
+Danach `docker compose --profile viewer --profile apprise up -d` und im Viewer
+unter „Einstellungen“, Reiter „Anlage“, eine Testnachricht senden. Der Relay
+muss vom Docker-Host ohne Anmeldung Mails annehmen; laeuft er auf demselben
+Host, dessen LAN-Adresse eintragen, nicht `localhost`. Weitere Ziele kommen
+durch Komma getrennt dazu ([Dienste](https://appriseit.com/services/)).
+Der Container hat keinen Port am Host, weil Apprise API keine Anmeldung
+verlangt. Wer schon einen Apprise-Server mit gespeicherter Konfiguration
+betreibt, traegt dessen Adresse mit Schluessel ein, z. B.
+`http://apprise.lan:8000/notify/bewaesserung`, und laesst das Profil weg.
+
+Festlegungen C1 bis C4 vom Product Owner am 2026-12-25 bestaetigt (#116).
 
 ## Abweichungen zum Node-Backend
 

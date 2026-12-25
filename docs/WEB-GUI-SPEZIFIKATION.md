@@ -724,6 +724,7 @@ zusaetzlich gelieferten Felder.
 | `GET /api/settings/config` | ohne | Konfigurationsobjekt, Geheimnisse entfernt |
 | `POST /api/settings/config` | `weather`, `zones:[{id,name}]` | `success`, `message` |
 | `POST /api/setup/test-connection` | ohne | `success`, ggf. `error` |
+| `POST /api/notifications/test` | ohne | `success`, ggf. `error` (#116, nur Go-Backend) |
 | `POST /api/weather/test` | `{"weather":{...}}` | `success`, `provider`, `currentTemperature`, `forecastRainMm` |
 | `GET /api/settings/winter-mode` | ohne | `enabled:boolean`, `activatedAt:string\|null` |
 | `POST /api/settings/winter-mode` | `enabled:boolean` | `success`, `message`, `winterMode` |
@@ -1291,6 +1292,7 @@ Layoutanforderung darf eine Aenderung der bestehenden Backend-API voraussetzen.
 | O-54 | Sollwert fuer Tasmota `PulseTime` | Festgelegt und vom Product Owner bestaetigt 2026-12-25 (#114, #119): Globale Option mit Standard 15 Minuten (A5). Eingabefeld in den Einstellungen im Reiter „Anlage“ mit eigener Speichern-Schaltflaeche, ganze Minuten von 1 bis 1080. Der Viewer zeigt keine Geraetewerte; Abweichungen stehen im Log. |
 | O-55 | Laufhistorie im Viewer | Festgelegt und vom Product Owner bestaetigt 2026-12-25 (#118, E1 bis E3): Eigene Seite „Verlauf“ / „History“ unter `BASE_PATH/runs` in der Gruppe Uebersicht fuer beide Rollen (6.5); das Dashboard bleibt unveraendert. Auswertungen wie Minuten je Zone und Woche sind ein spaeteres Issue. Gezeigt werden nur vorhandene Laeufe: Zeitplaene und Feuchte-Automatik, die wegen Wetter oder Wintersperre nicht starten, legen keinen Lauf an und stehen weiter nur im Log; darauf weist die Seite hin. Die Seite kommt wie das Dashboard fertig vom Server (O-52, hoechstens 1 Sekunde Wartezeit) und holt Aenderungen ueber `GET BASE_PATH/fragments/runs`. Sie zeigt zuerst 50 Laeufe, weitere auf Knopfdruck. |
 | O-56 | Pause der Automatik | D1 bis D5 vom Product Owner angenommen 2026-12-25 (#117): Manuelle Starts bleiben erlaubt, laufende Bewaesserung laeuft zu Ende, beide Rollen duerfen pausieren, genau ein Zeitraum, kein Setzen per MQTT. Hoechstdauer 10 Tage und Beenden ohne Rueckfrage vom Product Owner festgelegt 2026-12-25. Darstellung: Schaltflaeche „Automatik pausieren“ in der Zonenuebersicht mit Dialog (24, 48, 72 Stunden oder freier Zeitraum), Hinweis mit „Pause beenden“ ueber den Zonen; im Wall-Panel nur Anzeige ueber den naechsten Zeitplaenen. |
+| O-57 | Benachrichtigungen einstellen | Vorgeschlagen, Bestaetigung durch den Product Owner offen (#116; C2 „Auswahl der Ereignisse im Viewer“ ist entschieden): Kachel im Reiter „Anlage“ mit vier Auswahlfeldern, eigener Speichern-Schaltflaeche und „Testnachricht senden“, nur fuer `irrigation-admins`. Die Kachel sagt, ob Apprise eingerichtet ist, zeigt aber weder Adresse noch Empfaenger. |
 ### 11.8 Docker-Auslieferung fuer AMD64 und ARM64
 
 Fuer die neue GUI wird ein veroeffentlichtes Docker-Image fuer

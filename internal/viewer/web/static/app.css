@@ -483,7 +483,7 @@ h1 { margin-bottom: 4px; font: 600 var(--fs-h1) / 1.2 var(--font-sans); letter-s
 .planning-days { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: var(--space-3) 0; padding: var(--space-3); border: 1px solid var(--line-strong); border-radius: var(--radius-control); }
 .planning-days legend { padding: 0 var(--space-2); color: var(--muted); font-size: var(--fs-meta); }
 .planning-day, .setup-check { display: inline-flex; min-height: 44px; align-items: center; gap: var(--space-2); color: var(--ink); font-size: var(--fs-body); }
-.planning-day input, .setup-check input { width: 18px; height: 18px; accent-color: var(--accent); }
+.planning-day input, .setup-check input { flex: none; width: 18px; height: 18px; accent-color: var(--accent); }
 .setup-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: var(--space-3); margin: var(--space-3) 0; }
 .setup-grid .field + .field { margin-top: 0; }
 .setup-grid [hidden] { display: none; }

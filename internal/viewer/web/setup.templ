@@ -119,6 +119,9 @@ templ SetupPage(meta PageMeta, initial map[string]json.RawMessage) {
 			data-moisture-invalid={ i18n.Text(ctx, "setup.moisture_invalid") }
 			data-pulse-time={ i18n.Text(ctx, "setup.pulse_time") }
 			data-pulse-time-invalid={ i18n.Text(ctx, "setup.pulse_time_invalid") }
+			data-notifications-off={ i18n.Text(ctx, "setup.notifications_off") }
+			data-notifications-on={ i18n.Text(ctx, "setup.notifications_on") }
+			data-notifications-test-ok={ i18n.Text(ctx, "setup.notifications_test_ok") }
 			data-connection-ok={ i18n.Text(ctx, "setup.connection_ok") }
 			data-export-saved={ i18n.Text(ctx, "setup.export_saved") }
 		>
@@ -142,6 +145,21 @@ templ SetupPage(meta PageMeta, initial map[string]json.RawMessage) {
 					<p class="field-hint">{ i18n.Text(ctx, "setup.pulse_time_hint") }</p>
 					<form data-pulse-time-form class="setup-grid"></form>
 					<button class="button button-primary" type="button" data-pulse-time-save>{ i18n.Text(ctx, "setup.save") }</button>
+				</section>
+				<section class="panel">
+					<h2>{ i18n.Text(ctx, "setup.notifications_title") }</h2>
+					<p class="field-hint">{ i18n.Text(ctx, "setup.notifications_hint") }</p>
+					<p data-notifications-status>{ i18n.Text(ctx, "setup.loading") }</p>
+					<form data-notifications-form class="setup-grid">
+						<label class="setup-check"><input type="checkbox" name="valveFailure" disabled/> { i18n.Text(ctx, "setup.notify_valve") }</label>
+						<label class="setup-check"><input type="checkbox" name="weatherOutage" disabled/> { i18n.Text(ctx, "setup.notify_weather") }</label>
+						<label class="setup-check"><input type="checkbox" name="runInterrupted" disabled/> { i18n.Text(ctx, "setup.notify_interrupted") }</label>
+						<label class="setup-check"><input type="checkbox" name="dailyCheck" disabled/> { i18n.Text(ctx, "setup.notify_daily") }</label>
+					</form>
+					<div class="button-row">
+						<button class="button button-secondary" type="button" data-notifications-test disabled>{ i18n.Text(ctx, "setup.notifications_test") }</button>
+						<button class="button button-primary" type="button" data-notifications-save disabled>{ i18n.Text(ctx, "setup.save") }</button>
+					</div>
 				</section>
 			</div>
 			<div class="setup-tab-panel" role="tabpanel" id="setup-panel-zones" aria-labelledby="setup-tab-zones" data-setup-panel="zones" hidden>

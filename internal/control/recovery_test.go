@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -211,4 +212,53 @@ func TestCloseEndsRecovery(t *testing.T) {
 	defer cancel()
 	_ = e.c.Close(ctx)
 	e.recovered()
+}
+
+// Runs ended by a crash or a shutdown are reported at the next start, once
+// (#116).
+func TestInterruptedRunsReportedOnce(t *testing.T) {
+	e := newEnv(t, 2)
+	ctx := context.Background()
+	now := e.clk.Now()
+	raw, err := json.Marshal(RunStatus{ID: "crash", Kind: KindSchedule, State: RunRunning, StartedAt: now,
+		Steps: []StepStatus{{ZoneID: e.zones[0], State: StepDone}, {ZoneID: e.zones[1], State: StepRunning}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.db.SaveRun(ctx, store.RunRecord{ID: "crash", Snapshot: raw}, now); err != nil {
+		t.Fatal(err)
+	}
+	id, err := e.c.StartRun(seqSpec(KindSequence, 0, Step{ZoneID: e.zones[0], Duration: time.Minute}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.timers(1)
+	if err := e.c.Close(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	restart := func() (reported []string) {
+		t.Helper()
+		c := New(Options{Store: e.db, Actuators: e.act, Clock: e.clk, OnInterrupted: func(st RunStatus) {
+			if st.State != RunInterrupted {
+				t.Errorf("run %s is %s", st.ID, st.State)
+			}
+			reported = append(reported, st.ID)
+		}})
+		if err := c.Recover(ctx); err != nil {
+			t.Fatal(err)
+		}
+		_ = c.Close(ctx)
+		return reported
+	}
+	got := restart()
+	slices.Sort(got)
+	want := []string{"crash", id}
+	slices.Sort(want)
+	if !slices.Equal(got, want) {
+		t.Fatalf("reported %v, want %v", got, want)
+	}
+	if got := restart(); len(got) != 0 {
+		t.Fatalf("reported again: %v", got)
+	}
 }

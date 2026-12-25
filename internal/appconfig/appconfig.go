@@ -86,12 +86,21 @@ type MQTT struct {
 	BaseTopic string `json:"baseTopic"`
 }
 
+// Notifications selects the events that are sent through Apprise (#116).
+type Notifications struct {
+	ValveFailure   bool `json:"valveFailure"`
+	WeatherOutage  bool `json:"weatherOutage"`
+	RunInterrupted bool `json:"runInterrupted"`
+	DailyCheck     bool `json:"dailyCheck"`
+}
+
 // Config is the application and runtime configuration.
 type Config struct {
 	Initialized     bool
 	MoistureEnabled bool
 	// PulseTimeMinutes is the PulseTime the Tasmota relays should be set to.
 	PulseTimeMinutes int
+	Notifications    Notifications
 	Loxone           Loxone
 	Weather          Weather
 	MQTT             MQTT
@@ -105,6 +114,7 @@ func Default() Config {
 	return Config{
 		MoistureEnabled:  true,
 		PulseTimeMinutes: DefaultPulseTimeMinutes,
+		Notifications:    Notifications{ValveFailure: true, WeatherOutage: true, RunInterrupted: true},
 		Weather:          NormalizeWeather(nil),
 		MQTT:             MQTT{BaseTopic: DefaultBaseTopic},
 	}
