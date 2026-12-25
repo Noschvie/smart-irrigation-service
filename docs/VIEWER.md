@@ -442,7 +442,8 @@ steht dort die Nummer.
   Test prueft, dass die uebersetzten Texte im Backend noch vorkommen.
 - **Filter:** `?zone=<ID>&result=<Ergebnis>&limit=<Anzahl>`; unbekannte Werte
   werden ignoriert. Die Zonenauswahl enthaelt auch geloeschte Zonen, die in der
-  Historie noch vorkommen.
+  Historie noch vorkommen, und ist nach Namen sortiert, Zahlen nach ihrem Wert
+  („Zone 2“ vor „Zone 10“).
 - **Aktualisierung:** `runs.js` holt `BASE_PATH/fragments/runs` alle 60 Sekunden,
   waehrend eines Laufs alle 10 Sekunden, sowie bei `zone_update`, `zone_error`
   und Verbindungsauf- und -abbau, und ersetzt nur geaenderte Laeufe.

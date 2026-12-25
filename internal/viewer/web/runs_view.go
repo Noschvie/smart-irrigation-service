@@ -60,7 +60,7 @@ type runZoneOption struct {
 }
 
 // zoneOptions are the zones of the system and those that only the history
-// still knows.
+// still knows, sorted by name.
 func (v RunsView) zoneOptions(ctx context.Context) []runZoneOption {
 	names := map[int64]string{}
 	for id := range v.Names.Zones {
@@ -81,9 +81,25 @@ func (v RunsView) zoneOptions(ctx context.Context) []runZoneOption {
 		options = append(options, runZoneOption{ID: id, Name: name})
 	}
 	slices.SortFunc(options, func(a, b runZoneOption) int {
-		return cmp.Or(strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)), cmp.Compare(a.ID, b.ID))
+		return cmp.Or(strings.Compare(nameOrder(a.Name), nameOrder(b.Name)), cmp.Compare(a.ID, b.ID))
 	})
 	return options
+}
+
+var (
+	digits  = regexp.MustCompile(`\d+`)
+	letters = strings.NewReplacer("ä", "a", "ö", "o", "ü", "u", "ß", "ss")
+)
+
+// nameOrder is the key to sort names as people expect: without regard to
+// case, umlauts next to their vowels, and numbers by value ("Zone 2" before
+// "Zone 10").
+func nameOrder(name string) string {
+	key := letters.Replace(strings.ToLower(strings.TrimSpace(name)))
+	return digits.ReplaceAllStringFunc(key, func(number string) string {
+		number = strings.TrimLeft(number, "0")
+		return strings.Repeat("0", max(0, 20-len(number))) + number
+	})
 }
 
 var scheduleSource = regexp.MustCompile(`^schedule_(\d+)(_manual)?$`)

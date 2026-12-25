@@ -14,7 +14,8 @@ backend) used [Semantic Versioning](https://semver.org/).
 ### Added
 - Viewer: Neue Seite „Verlauf“ (`/runs`) in der Uebersicht fuer beide Rollen
   (#118, O-55). Sie zeigt die Laeufe der letzten 30 Tage mit Ausloeser, Dauer,
-  Ergebnis und Grund, aufklappbar je Zone, mit Filtern nach Zone und Ergebnis.
+  Ergebnis und Grund, aufklappbar je Zone, mit Filtern nach Zone (nach
+  Namen sortiert) und Ergebnis.
   Laufende Bewaesserungen aktualisieren sich.
 - Bodenfeuchte kann global in den Viewer-Einstellungen oder ueber
   `GET/POST /api/settings/config` (`moisture.enabled`) abgeschaltet werden.
