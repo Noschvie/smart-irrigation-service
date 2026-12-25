@@ -74,15 +74,21 @@ func (h *handler) loadZones(ctx context.Context, id *auth.Identity, wait time.Du
 	var winter struct {
 		Enabled flag `json:"enabled"`
 	}
-	var zonesErr, winterErr error
+	var pause automationPause
+	var zonesErr, winterErr, pauseErr error
 	var wg sync.WaitGroup
 	wg.Go(func() { zonesErr = h.readBackend(ctx, "/api/zones", &zones) })
 	wg.Go(func() { winterErr = h.readBackend(ctx, "/api/settings/winter-mode", &winter) })
+	wg.Go(func() { pauseErr = h.readBackend(ctx, "/api/settings/pause", &pause) })
 	wg.Wait()
 	h.logBackend("zones", zonesErr)
 	h.logBackend("winter mode", winterErr)
+	h.logBackend("pause", pauseErr)
 	view.State = stateOf(zonesErr)
 	view.Winter = winterErr == nil && bool(winter.Enabled)
+	if pauseErr == nil {
+		view.Pause = pause
+	}
 	view.Now = h.Now().In(h.Location)
 	if zonesErr == nil {
 		view.Zones = zones

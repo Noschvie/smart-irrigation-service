@@ -111,14 +111,18 @@ const labels = {
 	"label-device-confirmed": "Device confirmed.", "label-device-unconfirmed": "Device did not confirm.",
 	"label-winter-locked": "Start blocked by winter lock.", "label-stop-unconfirmed": "Unconfirmed: zones %s.",
 	"label-stop-failed-zones": "Not switched off: zones %s.",
+	"label-pause-set": "Pause saved.", "label-pause-ended": "Pause over.", "label-pause-invalid": "Invalid period.", "label-pause-failed": "Pause unchanged",
 };
 
 const json = (data, status = 200) => ({ status, ok: status < 300, json: async () => data, text: async () => JSON.stringify(data) });
 const fragment = html => ({ status: 200, ok: true, json: async () => { throw new Error("HTML"); }, text: async () => html });
 
+const pauseHTML = '<button data-dialog-open="pause-dialog">Pause</button><dialog id="pause-dialog"><button data-pause-hours="48">48 h</button>' +
+	'<form data-pause-form><input id="pause-start"></input><input id="pause-end"></input><p data-pause-error hidden></p></form></dialog>';
+
 function dashboard(zones, weather) {
 	const attributes = Object.entries(labels).map(([key, value]) => `data-${key}="${value}"`).join(" ");
-	return parse(`<div data-dashboard ${attributes}><div data-feedback hidden></div>${zones}${weather}<dialog id="stop-all-dialog"><button data-global-stop-confirm>Stop all</button></dialog></div>`);
+	return parse(`<div data-dashboard ${attributes}><div data-feedback hidden></div>${zones}${weather}<dialog id="stop-all-dialog"><button data-global-stop-confirm>Stop all</button></dialog>${pauseHTML}</div>`);
 }
 
 function setup({ zones = zonesHTML(), weather = weatherHTML(), routes = {} } = {}) {
@@ -155,6 +159,7 @@ function setup({ zones = zonesHTML(), weather = weatherHTML(), routes = {} } = {
 	class DOMParser { parseFromString(html) { return parse(html); } }
 	env.dialog = () => document.querySelector("#stop-all-dialog");
 	env.dialog().close = () => { env.closed = true; };
+	document.querySelector("#pause-dialog").close = () => { env.pauseClosed = true; };
 	env.part = name => document.querySelector(`[data-part="${name}"]`);
 	env.button = () => document.querySelector("[data-zone-action]");
 	env.feedback = () => document.querySelector("[data-feedback]");
@@ -315,6 +320,53 @@ test("start feedback: accepted is not confirmed, winter lock 423 is no success",
 	await settle();
 	assert.equal(env.feedback().textContent, "Start blocked by winter lock.");
 	assert.equal(env.count("POST /api/zones/1/start"), 2, "no automatic retry");
+});
+
+test("a pause is set for hours or a period and ended; the zones follow", async () => {
+	const env = setup({ routes: {
+		"POST /api/settings/pause": () => json({ success: true }),
+		"DELETE /api/settings/pause": () => json({ success: true }),
+	} });
+	await settle();
+	const root = env.document.querySelector("[data-dashboard]");
+	const note = env.document.querySelector("[data-pause-error]");
+	const sent = () => JSON.parse(env.calls.filter(call => call.key === "POST /api/settings/pause").at(-1).options.body);
+	env.click(env.document.querySelector("[data-pause-hours]"));
+	await settle();
+	assert.deepEqual(sent(), { hours: 48 });
+	assert.equal(env.calls.find(call => call.key === "POST /api/settings/pause").options.headers["X-CSRF-Token"], "csrf-test");
+	assert.equal(env.pauseClosed, true);
+	assert.equal(env.feedback().textContent, "Pause saved.");
+	assert.equal(env.count(zonesPath), 2);
+
+	const submit = async (start, end) => {
+		env.pauseClosed = false;
+		env.document.querySelector("#pause-start").value = start;
+		env.document.querySelector("#pause-end").value = end;
+		let prevented = false;
+		root.dispatch("submit", { target: env.document.querySelector("[data-pause-form]"), preventDefault() { prevented = true; } });
+		assert.equal(prevented, true);
+		await settle();
+	};
+	await submit("", "2027-08-10T06:00");
+	assert.deepEqual(sent(), { start: null, end: "2027-08-10T06:00" });
+	env.routes["POST /api/settings/pause"] = () => json({ success: false, error: "deutsch" }, 400);
+	await submit("2027-08-11T06:00", "2027-08-10T06:00");
+	assert.deepEqual(sent(), { start: "2027-08-11T06:00", end: "2027-08-10T06:00" });
+	assert.equal(env.pauseClosed, false, "the dialog stays open");
+	assert.equal(note.hidden, false);
+	assert.equal(note.textContent, "Invalid period.");
+	env.routes["POST /api/settings/pause"] = () => json({ success: false, error: "disk full" }, 500);
+	await submit("", "2027-08-10T06:00");
+	assert.equal(note.textContent, "Pause unchanged: disk full");
+
+	const end = parse("<button data-pause-end>End</button>").children[0];
+	env.click(end);
+	await settle();
+	const call = env.calls.find(item => item.key === "DELETE /api/settings/pause");
+	assert.equal(call.options.headers["X-CSRF-Token"], "csrf-test");
+	assert.equal(env.feedback().textContent, "Pause over.");
+	assert.equal(env.document.activeElement.dataset.dialogOpen, "pause-dialog");
 });
 
 test("global stop reports unconfirmed and failed zones", async () => {

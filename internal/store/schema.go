@@ -172,6 +172,12 @@ var migrations = []string{
 		snapshot TEXT NOT NULL
 	);
 	CREATE INDEX idx_irrigation_runs_finished ON irrigation_runs(finished_at);`,
+	// 4 (#117): the pause of the automations, Unix seconds.
+	`CREATE TABLE automation_pause (
+		id INTEGER PRIMARY KEY CHECK (id = 1),
+		starts_at INTEGER NOT NULL,
+		ends_at INTEGER NOT NULL
+	)`,
 }
 
 // defaultSeasonalFactors are the factors the Node backend seeds into an empty

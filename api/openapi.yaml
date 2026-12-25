@@ -1142,6 +1142,92 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
 
+  /settings/pause:
+    get:
+      tags:
+        - Settings
+      summary: Pause der Automatik abrufen (nur Go-Backend)
+      description: |
+        Zeitraum, in dem Zeitplaene, Daily-Check und Feuchte-Automatik nicht
+        starten (#117). Manuelle Starts bleiben erlaubt. Ohne Pause und nach
+        ihrem Ende sind start und end null; eine geplante Pause hat beide
+        Werte und active false.
+        Das eingefrorene Node-Backend bietet diesen Endpunkt nicht (404).
+      operationId: getPause
+      x-backends: [go]
+      responses:
+        '200':
+          description: Pause der Automatik
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pause'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    post:
+      tags:
+        - Settings
+      summary: Pause der Automatik setzen (nur Go-Backend)
+      description: |
+        Setzt genau eine Pause und ersetzt eine vorhandene. Entweder hours
+        (ab jetzt) oder end mit optionalem start. Laufende Bewaesserung
+        laeuft zu Ende. Verpasste Laeufe werden nicht nachgeholt.
+      operationId: setPause
+      x-backends: [go]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                hours:
+                  type: integer
+                  minimum: 1
+                  maximum: 8784
+                  description: Dauer in Stunden ab jetzt; nicht zusammen mit start oder end
+                  example: 24
+                start:
+                  type: string
+                  nullable: true
+                  description: |
+                    Beginn mit Offset (RFC 3339) oder als Ortszeit
+                    JJJJ-MM-TTThh:mm in der Zeitzone des Backends; fehlend,
+                    null oder vergangen bedeutet jetzt, hoechstens 366 Tage
+                    im Voraus
+                  example: '2027-08-03T06:00'
+                end:
+                  type: string
+                  description: Ende (ausschliesslich), Form wie start, hoechstens 366 Tage nach dem Beginn
+                  example: '2027-08-10T06:00'
+      responses:
+        '200':
+          description: Pause gespeichert
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PauseResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    delete:
+      tags:
+        - Settings
+      summary: Pause der Automatik beenden (nur Go-Backend)
+      description: Beendet eine laufende oder verwirft eine geplante Pause; ohne Pause ebenfalls erfolgreich
+      operationId: deletePause
+      x-backends: [go]
+      responses:
+        '200':
+          description: Keine Pause mehr
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PauseResponse'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
   /settings/daily-check:
     get:
       tags:
@@ -2675,6 +2761,39 @@ components:
           maximum: 1080
           default: 15
           description: Sollwert fuer PulseTime der Tasmota-Relais in Minuten. Das Backend liest die Geraete taeglich und protokolliert Abweichungen, aendert sie aber nicht.
+
+    Pause:
+      type: object
+      required: [active, start, end]
+      properties:
+        active:
+          type: boolean
+          description: Die Pause laeuft gerade
+        start:
+          type: string
+          format: date-time
+          nullable: true
+          description: Beginn mit Offset der Backend-Zeitzone; null ohne Pause
+          example: '2027-08-03T06:00:00+02:00'
+        end:
+          type: string
+          format: date-time
+          nullable: true
+          description: Ende (ausschliesslich); null ohne Pause
+          example: '2027-08-10T06:00:00+02:00'
+
+    PauseResponse:
+      type: object
+      required: [success, message, pause]
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: "Pause gespeichert"
+        pause:
+          $ref: '#/components/schemas/Pause'
 
     DailyCheck:
       type: object

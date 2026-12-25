@@ -456,6 +456,9 @@ publiziert ihn ueber MQTT. Es fuehrt **keinen globalen Stopp bereits laufender
 Bewaesserungen** aus. Neue Starts werden an den Backend-Pruefstellen blockiert.
 Wintersperre und globaler Stopp sind unterschiedliche Aktionen.
 
+Die Pause der Automatik (#117, O-56) ist davon getrennt: Sie hat ein Ende,
+wird im Dashboard gesetzt und erlaubt manuelle Starts.
+
 ### 5.6 Setup: Saisonale Faktoren
 
 Zwoelf Monatswerte in Prozent darstellen. Prozentwert durch 100 teilen und
@@ -724,6 +727,9 @@ zusaetzlich gelieferten Felder.
 | `POST /api/weather/test` | `{"weather":{...}}` | `success`, `provider`, `currentTemperature`, `forecastRainMm` |
 | `GET /api/settings/winter-mode` | ohne | `enabled:boolean`, `activatedAt:string\|null` |
 | `POST /api/settings/winter-mode` | `enabled:boolean` | `success`, `message`, `winterMode` |
+| `GET /api/settings/pause` (Go, #117) | ohne | `active:boolean`, `start`, `end:string\|null` |
+| `POST /api/settings/pause` (Go, #117) | `hours` oder `end` mit optionalem `start` | `success`, `message`, `pause` |
+| `DELETE /api/settings/pause` (Go, #117) | ohne | `success`, `message`, `pause` |
 | `GET /api/seasonal-factors` | ohne | Array aus `month`, `factor`, ggf. `description`, `updated_at` |
 | `POST /api/seasonal-factors/bulk` | `factors:number[12]` | `success`, `message` |
 | `GET /api/settings/daily-check` | ohne | `enabled:boolean`, `time`, `mode`, `sequence_id:number\|null` |
@@ -1284,6 +1290,7 @@ Layoutanforderung darf eine Aenderung der bestehenden Backend-API voraussetzen.
 | O-53 | Uebrige Seiten mit Anfangsdaten | Festgelegt und vom Product Owner bestaetigt 2026-12-24 (#110, #113): Sequenzen, Zeitplaene, Services und Einstellungen liefern die Backend-Antworten, die ihr Skript zuerst liest, als JSON-Block in der Seite mit. Der Viewer liest sie parallel und wartet hoechstens 1 Sekunde; was fehlt, fragt das Skript wie bisher selbst ab und zeigt dabei Ladezustand oder Fehler. Jede Antwort wird genau einmal verwendet, danach gilt wieder der Abruf ueber `/api`. Es werden nur Pfade mitgeliefert, die der Rolle der Seite auch ueber `/api` offenstehen. Logs und Hilfe zeigen keinen Zwischenzustand und bleiben unveraendert. |
 | O-54 | Sollwert fuer Tasmota `PulseTime` | Festgelegt und vom Product Owner bestaetigt 2026-12-25 (#114, #119): Globale Option mit Standard 15 Minuten (A5). Eingabefeld in den Einstellungen im Reiter „Anlage“ mit eigener Speichern-Schaltflaeche, ganze Minuten von 1 bis 1080. Der Viewer zeigt keine Geraetewerte; Abweichungen stehen im Log. |
 | O-55 | Laufhistorie im Viewer | Festgelegt und vom Product Owner bestaetigt 2026-12-25 (#118, E1 bis E3): Eigene Seite „Verlauf“ / „History“ unter `BASE_PATH/runs` in der Gruppe Uebersicht fuer beide Rollen (6.5); das Dashboard bleibt unveraendert. Auswertungen wie Minuten je Zone und Woche sind ein spaeteres Issue. Gezeigt werden nur vorhandene Laeufe: Zeitplaene und Feuchte-Automatik, die wegen Wetter oder Wintersperre nicht starten, legen keinen Lauf an und stehen weiter nur im Log; darauf weist die Seite hin. Die Seite kommt wie das Dashboard fertig vom Server (O-52, hoechstens 1 Sekunde Wartezeit) und holt Aenderungen ueber `GET BASE_PATH/fragments/runs`. Sie zeigt zuerst 50 Laeufe, weitere auf Knopfdruck. |
+| O-56 | Pause der Automatik | D1 bis D5 vom Product Owner angenommen 2026-12-25 (#117): Manuelle Starts bleiben erlaubt, laufende Bewaesserung laeuft zu Ende, beide Rollen duerfen pausieren, genau ein Zeitraum, kein Setzen per MQTT. Vorschlag zur Darstellung, Bestaetigung im Review: Schaltflaeche „Automatik pausieren“ in der Zonenuebersicht mit Dialog (24, 48, 72 Stunden oder freier Zeitraum), Hinweis mit „Pause beenden“ ueber den Zonen, Beenden ohne Rueckfrage; im Wall-Panel nur Anzeige ueber den naechsten Zeitplaenen. |
 ### 11.8 Docker-Auslieferung fuer AMD64 und ARM64
 
 Fuer die neue GUI wird ein veroeffentlichtes Docker-Image fuer
@@ -1444,7 +1451,7 @@ Grundsatz der festgelegten Zuordnung:
 | Bereich bzw. Aufruf nach 7.2 | `irrigation-users` | `irrigation-admins` |
 |---|---|---|
 | Dashboard, Zonen-, Sequenz- und Zeitplananzeige, Wetter, Regenvorhersage, Verlauf, Hilfe, Wall-Panel, WebSocket-Updates | ja | ja |
-| Zone starten/stoppen, Sequenz starten, globaler Stopp, `POST /api/weather/refresh` | ja | ja |
+| Zone starten/stoppen, Sequenz starten, globaler Stopp, Automatik pausieren, `POST /api/weather/refresh` | ja | ja |
 | Sequenzen und Zeitplaene anlegen, aendern, loeschen, aktivieren/deaktivieren | nein | ja |
 | Setup: Verbindungs-/Wettertest, Zonenverwaltung, Wintersperre, Saisonfaktoren, Daily-Check, `GET`/`POST /api/settings/config` | nein | ja |
 | `PUT /api/zones/{id}/control`, `POST /api/tasmota/test` | nein | ja |

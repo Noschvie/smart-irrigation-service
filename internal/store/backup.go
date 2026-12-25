@@ -321,6 +321,7 @@ func (s *Store) ZoneIDs(ctx context.Context) ([]int64, error) {
 // (src/database/init.js resetDatabase); seasonal_factors stays.
 var resetObjects = []string{
 	"DROP TABLE IF EXISTS irrigation_runs",
+	"DROP TABLE IF EXISTS automation_pause",
 	"DROP VIEW IF EXISTS v_zone_overview",
 	"DROP VIEW IF EXISTS v_history_summary",
 	"DROP TABLE IF EXISTS schedules",

@@ -44,6 +44,8 @@ templ WallPanel(meta PageMeta) {
 			data-condition-snow={ i18n.Text(ctx, "wall.condition.snow") }
 			data-condition-thunderstorm={ i18n.Text(ctx, "wall.condition.thunderstorm") }
 			data-condition-unknown={ i18n.Text(ctx, "wall.condition.unknown") }
+			data-pause-active={ i18n.Text(ctx, "wall.pause_active") }
+			data-pause-planned={ i18n.Text(ctx, "wall.pause_planned") }
 			data-schedule-timezone={ i18n.Text(ctx, "wall.schedule_timezone") }
 		>
 			<header>
@@ -107,6 +109,7 @@ templ WallPanel(meta PageMeta) {
 					<h3 class="irr-section-label">{ i18n.Text(ctx, "wall.zones") }</h3>
 					<div class="zone-list" id="zoneList">{ i18n.Text(ctx, "wall.loading") }</div>
 					<h3 class="irr-section-label">{ i18n.Text(ctx, "wall.schedules") }</h3>
+					<p class="pause-note" id="pauseNote" role="status" hidden></p>
 					<p class="panel-sub" id="scheduleNote"></p>
 					<div class="schedule-list" id="scheduleList">{ i18n.Text(ctx, "wall.loading") }</div>
 					<div class="panel-sub" id="irrStatus"></div>

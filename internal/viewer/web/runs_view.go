@@ -256,6 +256,7 @@ var runReasons = map[string]string{
 	reasonSomeFailed:                                 "some_failed",
 	reasonAllFailed:                                  "all_failed",
 	"Wintersperre aktiv":                             "winter",
+	"Pause aktiv":                                    "paused",
 	"Zone nicht gefunden":                            "zone_missing",
 	"Ablauf abgebrochen":                             "aborted",
 	"Ventil durch spaeteren Start uebernommen":       "taken_over",

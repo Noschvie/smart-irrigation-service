@@ -55,7 +55,7 @@ func (s *server) mqttFailure(w http.ResponseWriter, err error) {
 }
 
 // mqttClearRetained deletes the retained status messages of the backend:
-// system, winter mode, daily check, version, uptime and per zone status and
+// system, winter mode, pause, daily check, version, uptime and per zone status and
 // detail.
 func (s *server) mqttClearRetained(w http.ResponseWriter, r *http.Request) {
 	if !s.MQTT.Connected() {
@@ -71,6 +71,8 @@ func (s *server) mqttClearRetained(w http.ResponseWriter, r *http.Request) {
 	topics := []string{
 		base + "/status/system",
 		base + "/status/winter-mode",
+		base + "/status/pause",
+		base + "/detail/pause",
 		base + "/status/daily-check",
 		base + "/detail/system/version",
 		base + "/detail/system/uptime",

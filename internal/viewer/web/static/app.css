@@ -532,7 +532,11 @@ h1 { margin-bottom: 4px; font: 600 var(--fs-h1) / 1.2 var(--font-sans); letter-s
 .weather-rules h3, .forecast-summary h3, .daily-forecast h3 { margin: 0 0 var(--space-2); font-size: var(--fs-h2); font-weight: 600; }
 .weather-rules p { margin-bottom: var(--space-2); }
 .dashboard-warning { margin-bottom: var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--warning-line); border-radius: var(--radius-control); background: var(--warning-soft); color: var(--warning); font-size: var(--fs-body); font-weight: 500; }
+.dashboard-pause { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
+.dashboard-pause > span { min-width: 0; flex: 1 1 16rem; }
 .dashboard-warning[hidden] { display: none; }
+.pause-form { margin-top: var(--space-5); padding-top: var(--space-4); border-top: 1px solid var(--line); }
+.pause-form h3 { margin: 0 0 var(--space-3); font-size: var(--fs-h2); }
 .forecast-summary, .daily-forecast { margin-top: var(--space-4); }
 .forecast-summary > p { color: var(--muted); font-size: var(--fs-body); }
 .forecast-summary > summary, .daily-forecast > summary { min-height: 44px; padding: var(--space-2) 0; cursor: pointer; }

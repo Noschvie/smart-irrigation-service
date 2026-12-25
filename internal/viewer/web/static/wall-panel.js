@@ -133,6 +133,32 @@ if (typeof document !== "undefined") {
 			}
 		}
 
+		// readPause reads the pause of the automations (#117). An unknown
+		// pause must not hide zones and schedules.
+		async function readPause() {
+			try {
+				return await get("/api/settings/pause");
+			} catch (error) {
+				if (ended) throw error;
+				return null;
+			}
+		}
+
+		// drawPause shows the times in the zone of the scheduler if known.
+		function drawPause(pause, zone) {
+			const at = value => new Date(value).toLocaleString(locale, {
+				day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: zone || undefined,
+			});
+			let note = "";
+			if (pause?.end) {
+				note = pause.active
+					? labels.pauseActive.replace("%s", at(pause.end))
+					: labels.pausePlanned.replace("%s", at(pause.start)).replace("%s", at(pause.end));
+			}
+			text("pauseNote", note);
+			el("pauseNote").hidden = !note;
+		}
+
 		async function load(key, work) {
 			if (ended || document.hidden) return;
 			if (busy.has(key)) { repeat.add(key); return; }
@@ -244,7 +270,9 @@ if (typeof document !== "undefined") {
 		function irrigation() {
 			return load("irrigation", async () => {
 				const started = eventNumber;
-				const [loadedZones, schedules, zone] = await Promise.all([get("/api/zones"), get("/api/schedules"), schedulerZone()]);
+				const [loadedZones, schedules, zone, pause] = await Promise.all([
+					get("/api/zones"), get("/api/schedules"), schedulerZone(), readPause(),
+				]);
 				if (ended) return;
 				if (!Array.isArray(loadedZones) || !Array.isArray(schedules)) throw new Error("Invalid irrigation response");
 				zones = loadedZones;
@@ -264,6 +292,7 @@ if (typeof document !== "undefined") {
 					return row;
 				}));
 				if (!next.length) text("scheduleList", labels.noSchedules);
+				drawPause(pause, zone);
 				text("scheduleNote", zone ? "" : labels.scheduleTimezone);
 			});
 		}

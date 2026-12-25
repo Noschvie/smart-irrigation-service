@@ -12,6 +12,7 @@
 //	<base>/status/system          Online/Offline, retained; Offline is the last will
 //	<base>/status/zone/<id>       ON/OFF, retained
 //	<base>/status/winter-mode     active/inactive, retained
+//	<base>/status/pause           active/inactive, retained
 //	<base>/status/daily-check     result of the daily check (JSON), retained
 //	<base>/detail/...             details, retained
 //
@@ -292,6 +293,23 @@ func (c *Client) WinterMode(ctx context.Context, enabled bool) {
 		state = "active"
 	}
 	c.publishRetained(ctx, c.BaseTopic()+"/status/winter-mode", state)
+}
+
+// Pause publishes <base>/status/pause (active/inactive) and the period as
+// JSON to <base>/detail/pause, both retained (#117). start and end are
+// null without a pause. Without a connection it does nothing.
+func (c *Client) Pause(ctx context.Context, active bool, start, end *time.Time) {
+	if !c.Connected() {
+		return
+	}
+	state := "inactive"
+	if active {
+		state = "active"
+	}
+	detail, _ := json.Marshal(map[string]any{"active": active, "start": start, "end": end})
+	base := c.BaseTopic()
+	c.publishRetained(ctx, base+"/status/pause", state)
+	c.publishRetained(ctx, base+"/detail/pause", string(detail))
 }
 
 // DailyCheckResult publishes the result of the daily check as JSON to

@@ -24,6 +24,7 @@
 		const timers = [];
 		let feedbackTimer = null;
 		let stopPending = false;
+		let pausePending = false;
 		let ended = false;
 
 		async function request(path, options = {}) {
@@ -56,10 +57,10 @@
 			return error;
 		}
 
-		async function post(path, body) {
+		async function post(path, body, method = "POST") {
 			const headers = { "X-CSRF-Token": labels.csrf };
 			if (body !== undefined) headers["Content-Type"] = "application/json";
-			const response = await request(path, { method: "POST", headers, body });
+			const response = await request(path, { method, headers, body });
 			if (!response.ok) throw await failure(response);
 			const data = await response.json();
 			if (data?.success === false) throw new Error(data.message || data.error || labels.labelError);
@@ -227,6 +228,45 @@
 			}
 		}
 
+		// setPause sends { hours } or { start, end }. The dialog covers the
+		// page, so its errors appear inside it.
+		async function setPause(pause) {
+			if (pausePending) return;
+			pausePending = true;
+			const note = el("[data-pause-error]");
+			note.hidden = true;
+			try {
+				await post("/api/settings/pause", JSON.stringify(pause));
+				if (ended) return;
+				showFeedback(labels.labelPauseSet);
+				el("#pause-dialog").close();
+			} catch (error) {
+				if (ended) return;
+				note.textContent = error.status === 400 ? labels.labelPauseInvalid : `${labels.labelPauseFailed}: ${error.message || labels.labelError}`;
+				note.hidden = false;
+			} finally {
+				pausePending = false;
+				loadZones();
+			}
+		}
+
+		async function endPause() {
+			if (pausePending) return;
+			pausePending = true;
+			try {
+				await post("/api/settings/pause", undefined, "DELETE");
+				if (ended) return;
+				showFeedback(labels.labelPauseEnded);
+				// The pressed button disappears with the pause.
+				el('[data-dialog-open="pause-dialog"]').focus();
+			} catch (error) {
+				if (!ended) showFeedback(`${labels.labelPauseFailed}: ${error.message || labels.labelError}`, true);
+			} finally {
+				pausePending = false;
+				loadZones();
+			}
+		}
+
 		function onLive(event) {
 			const { type, message } = event.detail;
 			if (type !== "message") {
@@ -267,6 +307,13 @@
 			if (button.matches("[data-zone-action]")) zoneAction(button);
 			else if (button.matches("[data-global-stop-confirm]")) stopAll(button);
 			else if (button.matches("[data-weather-refresh]")) refreshWeather(button);
+			else if (button.matches("[data-pause-hours]")) setPause({ hours: Number(button.dataset.pauseHours) });
+			else if (button.matches("[data-pause-end]")) endPause();
+		});
+		root.addEventListener("submit", event => {
+			if (!event.target.matches("[data-pause-form]")) return;
+			event.preventDefault();
+			if (!ended) setPause({ start: el("#pause-start").value || null, end: el("#pause-end").value });
 		});
 		document.addEventListener("visibilitychange", resume);
 		document.addEventListener("viewer:live", onLive);

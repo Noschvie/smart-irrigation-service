@@ -155,6 +155,9 @@ func apiPermission(method string, requestURL *url.URL) (adminOnly, allowed bool)
 			return false, true
 		}
 		return true, method == http.MethodPost
+	case "/api/settings/pause":
+		// Additive Go contract #117: both roles may pause.
+		return false, method == http.MethodGet || method == http.MethodPost || method == http.MethodDelete
 	case "/api/seasonal-factors":
 		return true, method == http.MethodGet
 	case "/api/mqtt/status":

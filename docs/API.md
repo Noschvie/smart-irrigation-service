@@ -56,6 +56,13 @@ changes them (see `BACKEND.md`, "Tasmota `PulseTime` pruefen").
 - `POST /winter-mode/enable` - Enable
 - `POST /winter-mode/disable` - Disable
 
+### Pause of the Automation (Go backend)
+- `GET /settings/pause` - Get the pause: `active`, `start`, `end` (null without a pause)
+- `POST /settings/pause` - Set the pause: `{"hours": 24}` or `{"start": "2027-08-03T06:00", "end": "2027-08-10T06:00"}` (`start` optional; times without an offset are in the time zone of the backend)
+- `DELETE /settings/pause` - End or discard the pause
+
+During the pause schedules, the daily check and the moisture automation do not start; manual starts and irrigation in progress are not affected.
+
 ### Schedules
 - `GET /schedules` - List all schedules
 - `GET /schedules/:id` - Get schedule details
