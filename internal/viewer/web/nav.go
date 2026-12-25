@@ -19,7 +19,8 @@ type Page struct {
 	// AdminOnly pages are reserved for irrigation-admins (11.10): hidden in
 	// the navigation of irrigation-users and answered with 403.
 	AdminOnly bool
-	// Step of docs/WEB-GUI-IMPLEMENTIERUNGSPLAN.md that builds the view.
+	// Step of docs/WEB-GUI-IMPLEMENTIERUNGSPLAN.md that builds the view;
+	// 0 for views added after the plan.
 	Step int
 }
 
@@ -30,6 +31,7 @@ func (p Page) TitleKey() string { return "page." + p.Key }
 var pages = []Page{
 	{Key: "dashboard", Path: "/", Group: "overview", Step: 6},
 	{Key: "rain", Path: "/rain", Group: "overview", Step: 6},
+	{Key: "runs", Path: "/runs", Group: "overview"},
 	{Key: "sequences", Path: "/sequences", Group: "planning", Step: 7},
 	{Key: "schedules", Path: "/schedules", Group: "planning", Step: 7},
 	{Key: "setup", Path: "/setup", Group: "settings", AdminOnly: true, Step: 7},

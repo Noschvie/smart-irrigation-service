@@ -70,7 +70,8 @@ Das Dashboard unter `BASE_PATH/` zeigt Zonensteuerung, Wetterregeln und
 Regenvorhersage; `BASE_PATH/services` zeigt getrennte Systemstatus und
 `BASE_PATH/rain` enthaelt die
 stuendliche Regenvorhersage mit manueller Aktualisierung. Einzelheiten unter
-[Dashboard und Wetter](#dashboard-und-wetter). Planung und Administration
+[Dashboard und Wetter](#dashboard-und-wetter). `BASE_PATH/runs` zeigt die
+[Laufhistorie](#verlauf-laufhistorie) (#118). Planung und Administration
 sind unter `BASE_PATH/sequences`, `BASE_PATH/schedules` und `BASE_PATH/setup`
 umgesetzt ([Planung und Administration](#planung-und-administration)). Logs,
 Hilfe und API-Dokumentation sind unter
@@ -423,6 +424,37 @@ Wintersperre, globalen Stopp mit Teilergebnissen und Wetter-Refresh
 (`test/viewer/dashboard.test.js`). Die visuelle
 Pruefung auf den Referenzgroessen und in beiden Themes hat der Product Owner
 am 2026-12-10 abgenommen; die Gesamtabnahme folgt in Schritt 11.
+
+## Verlauf (Laufhistorie)
+
+Seite `BASE_PATH/runs` fuer beide Rollen (#118, O-55,
+[Spezifikation 6.5](WEB-GUI-SPEZIFIKATION.md#65-verlauf-laufhistorie)).
+Quelle ist `GET /api/runs` (BE-11); die Namen kommen aus `GET /api/zones`,
+`/api/sequences` und `/api/schedules`. Fehlen sie oder wurde etwas geloescht,
+steht dort die Nummer.
+
+- **Ergebnis:** Zustand des Backends. Ein `completed` ohne ausgefuehrten
+  Schritt (z. B. taegliche Pruefung bei Wintersperre oder Regen) heisst
+  „Entfallen“. Meldet das Backend nur, dass Schritte fehlgeschlagen sind, und
+  haben diese denselben Grund, steht dieser Grund in der Zeile.
+- **Gruende:** Das Backend liefert deutsche Texte. `runs_view.go` uebersetzt
+  die bekannten; unbekannte, etwa Netzwerkfehler, erscheinen unveraendert. Ein
+  Test prueft, dass die uebersetzten Texte im Backend noch vorkommen.
+- **Filter:** `?zone=<ID>&result=<Ergebnis>&limit=<Anzahl>`; unbekannte Werte
+  werden ignoriert. Die Zonenauswahl enthaelt auch geloeschte Zonen, die in der
+  Historie noch vorkommen.
+- **Aktualisierung:** `runs.js` holt `BASE_PATH/fragments/runs` alle 60 Sekunden,
+  waehrend eines Laufs alle 10 Sekunden, sowie bei `zone_update`, `zone_error`
+  und Verbindungsauf- und -abbau, und ersetzt nur geaenderte Laeufe.
+  Aufgeklappte Einzelheiten und Fokus bleiben. Bei einem Fehler bleibt der
+  letzte Stand mit Meldung stehen; im Hintergrund ruht der Abruf.
+- **Grenzen:** 30 Tage, hoechstens 500 abgeschlossene Laeufe; nur geplante
+  Dauer je Zone; Zeitplaene und Feuchte-Automatik, die wegen Wetter oder
+  Wintersperre nicht starten, stehen nur im Log.
+
+**Geprueft:** Darstellung aller Ausloeser und Ergebnisse, Filter, Rollen,
+Unterpfad und fehlende Daten (`runs_test.go`); Aktualisierung, Filter in der
+URL und Sitzungsende (`test/viewer/runs.test.js`).
 
 ## Planung und Administration
 

@@ -1,0 +1,116 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (c) 2026 Noschvie
+// Smart Irrigation Service – https://github.com/Noschvie/smart-irrigation-service
+
+package web
+
+import (
+	"strconv"
+
+	"github.com/Noschvie/smart-irrigation-service/internal/viewer/i18n"
+)
+
+// RunsPage is the run history (O-55). It arrives with its data like the
+// dashboard (O-52); runs.js fetches the list again as HTML.
+templ RunsPage(meta PageMeta, view RunsView) {
+	@Layout(meta) {
+		<div class="page-heading">
+			<div>
+				<h1>{ meta.Title }</h1>
+				<p class="subtitle">{ i18n.Text(ctx, "runs.intro") }</p>
+			</div>
+		</div>
+		<div class="runs-page" data-runs data-base={ basePathFrom(ctx) } data-label-error={ i18n.Text(ctx, "dashboard.error") }>
+			<div class="dashboard-feedback is-error" role="alert" data-feedback hidden></div>
+			<section class="panel" aria-label={ meta.Title }>
+				<div class="runs-filter">
+					<div class="field">
+						<label for="runs-zone">{ i18n.Text(ctx, "runs.filter.zone") }</label>
+						<select id="runs-zone" data-filter="zone" autocomplete="off">
+							<option value="">{ i18n.Text(ctx, "runs.filter.all_zones") }</option>
+							for _, zone := range view.zoneOptions(ctx) {
+								<option value={ strconv.FormatInt(zone.ID, 10) } selected?={ zone.ID == view.Filter.Zone }>{ zone.Name }</option>
+							}
+						</select>
+					</div>
+					<div class="field">
+						<label for="runs-result">{ i18n.Text(ctx, "runs.filter.result") }</label>
+						<select id="runs-result" data-filter="result" autocomplete="off">
+							<option value="">{ i18n.Text(ctx, "runs.filter.all_results") }</option>
+							for _, outcome := range runOutcomes {
+								<option value={ outcome } selected?={ outcome == view.Filter.Outcome }>{ outcomeText(ctx, "outcome", outcome) }</option>
+							}
+						</select>
+					</div>
+				</div>
+				@runList(view)
+				<p class="field-hint">{ i18n.Text(ctx, "runs.retention") }</p>
+				<p class="field-hint">{ i18n.Text(ctx, "runs.boundary") }</p>
+			</section>
+		</div>
+	}
+}
+
+// runList is part of the page and, alone, the answer of /fragments/runs.
+// runs.js replaces the runs that changed; opened details stay open.
+templ runList(v RunsView) {
+	<div data-section="runs" data-state={ string(v.State) } data-running={ boolString(v.running()) }>
+		<p class="subtitle" data-part="status">{ v.statusText(ctx) }</p>
+		<div class="run-list" data-run-list tabindex="-1" aria-busy={ boolString(v.State == StatePending) }>
+			if text := v.emptyText(ctx); text != "" {
+				<p class="dashboard-empty" data-run="empty">{ text }</p>
+			}
+			for _, run := range v.shown() {
+				@runDetails(v, run)
+			}
+		</div>
+		<div class="runs-more" data-part="more">
+			if v.more() {
+				@Button(ButtonSpec{
+					Variant: ButtonSecondary,
+					Label:   i18n.Text(ctx, "runs.more"),
+					Attrs:   templ.Attributes{"data-runs-more": strconv.Itoa(v.Filter.Limit + runsStep)},
+				})
+			}
+		</div>
+	</div>
+}
+
+templ runDetails(v RunsView, run Run) {
+	<details class="run" data-run={ run.ID }>
+		<summary>
+			<span class="run-time">{ v.started(ctx, run) }</span>
+			<span class="run-what">
+				<strong>{ v.title(ctx, run) }</strong>
+				if text := v.subtitle(ctx, run); text != "" {
+					<span class="run-sub">{ text }</span>
+				}
+				if text := v.reason(ctx, run); text != "" {
+					<span class="run-reason">{ text }</span>
+				}
+			</span>
+			<span class="run-duration"><span class="sr-only">{ i18n.Text(ctx, "runs.total") }: </span>{ v.duration(ctx, run) }</span>
+			<span class="run-badge">
+				@StatusBadge(outcomeStatus(run.outcome()), outcomeText(ctx, "outcome", run.outcome()))
+			</span>
+		</summary>
+		if zones := run.zones(); len(zones) > 0 {
+			<ul class="run-steps">
+				for _, step := range zones {
+					<li>
+						<span class="run-step-zone">{ v.Names.zone(ctx, step) }</span>
+						<span class="run-step-planned">{ i18n.Text(ctx, "runs.planned") }: { step.planned(ctx) }</span>
+						<span class="run-badge">
+							@StatusBadge(outcomeStatus(step.State), outcomeText(ctx, "step", step.State))
+						</span>
+						for _, note := range step.notes(ctx) {
+							<span class="run-step-note">{ note }</span>
+						}
+					</li>
+				}
+			</ul>
+		} else {
+			<p class="run-steps-empty">{ i18n.Text(ctx, "runs.no_zones") }</p>
+		}
+	</details>
+}

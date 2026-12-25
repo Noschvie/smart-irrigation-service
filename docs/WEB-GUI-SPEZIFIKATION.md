@@ -79,10 +79,12 @@ Alle Funktionsbereiche muessen unabhaengig vom spaeteren Layout erreichbar sein.
 Wall-Panel und API-Dokumentation sind eigenstaendige Oberflaechen, nicht
 zusaetzliche Steuerungsfunktionen des Dashboards.
 
-Nicht zum bestehenden GUI-Core gehoeren: Bewaesserungshistorie als eigene Seite,
-Statistikseite, Import-/Restore-Dialog, manuelles Ausfuehren eines Zeitplans,
-Einzelstopp einer Sequenz, generische MQTT-Testnachrichten und Loeschen
-retained MQTT-Nachrichten. Teilweise vorhandene Backend-Endpunkte begruenden noch keine GUI-Anforderung.
+Additiv zum bestehenden GUI-Core zeigt der Viewer unter `/runs` die Laufhistorie
+des Go-Backends (6.5, O-55).
+
+Nicht zum bestehenden GUI-Core gehoeren: Statistikseite,
+Import-/Restore-Dialog, manuelles Ausfuehren eines Zeitplans, Einzelstopp einer Sequenz,
+generische MQTT-Testnachrichten und Loeschen retained MQTT-Nachrichten. Teilweise vorhandene Backend-Endpunkte begruenden noch keine GUI-Anforderung.
 
 ## 3. Gemeinsame Daten- und Bedienregeln
 
@@ -649,6 +651,22 @@ Ein anonymer oder gesonderter Kiosk-Zugang ist nicht Bestandteil der ersten
 Umsetzung. Nach Sitzungsablauf ist eine erneute Anmeldung erforderlich;
 der dauerhafte Anzeigebetrieb darf den Zugriffsschutz nicht umgehen.
 
+### 6.5 Verlauf (Laufhistorie)
+
+Additive Ansicht `/runs` fuer beide Rollen (O-55), Datenquelle ist
+`GET /api/runs` (7.3). Laeufe neueste zuerst mit Startzeit, Ausloeser,
+beteiligten Zonen, Gesamtdauer (Annahme bis Abschluss, mit Vorbereitung und
+Pausen) und Ergebnis; bei allem ausser „Laeuft“ und „Abgeschlossen“ steht der
+Grund in der Zeile. Aufgeklappt je Zone: geplante Dauer (keine Ist-Laufzeit),
+Zustand, Grund oder Fehler und Rueckmeldung des Geraets; bei der taeglichen
+Pruefung auch Zonen, die ohne Schritt ausgelassen wurden.
+
+Ergebnisse entsprechen `state`; `accepted` und `running` heissen beide „Laeuft“,
+ein `completed` ohne ausgefuehrten Schritt heisst „Entfallen“. Filter nach Zone
+und Ergebnis stehen in der URL. „Abgeschlossen“ ist kein Nachweis fuer
+Wasserfluss; die Seite weist darauf, auf die Aufbewahrung (30 Tage, hoechstens
+500) und auf nicht erfasste Automatikstarts hin.
+
 ## 7. Unveraenderliche Backend-Schnittstelle
 
 ### 7.1 Transport und Antwortformen
@@ -841,6 +859,7 @@ nach fuenf Sekunden erneut zu verbinden.
 | Setup | ja | nein | aktionsbezogen, siehe Abschnitt 5 |
 | MQTT/Sensoren | ja | nein | MQTT-Speichern: Status nach ca. 1 Sekunde |
 | Regen-Detail | ja | nein | manuelles Aktualisieren |
+| Verlauf (nur Viewer, O-55) | ja | 60 Sekunden, waehrend eines Laufs 10 Sekunden, plus WebSocket | keine |
 | Logs | ja | optional 5 Sekunden | Refresh/Zeilenanzahl |
 | Wall-Panel-Uhr | ja | 1 Sekunde, lokal | keine |
 | Wall-Panel-Wetter/Prognose | ja | jeweils 5 Minuten | keine |
@@ -1003,7 +1022,7 @@ sind festgelegt (O-01):
 
 | Hauptgruppe | Erreichbare Inhalte |
 |---|---|
-| Uebersicht | Dashboard, Regenvorhersage |
+| Uebersicht | Dashboard, Regenvorhersage, Verlauf |
 | Planung | Sequenzen, Zeitplaene |
 | Einstellungen | Setup, MQTT/Sensoren |
 | System | Systemlogs, Wall-Panel |
@@ -1264,6 +1283,7 @@ Layoutanforderung darf eine Aenderung der bestehenden Backend-API voraussetzen.
 | O-52 | Dashboard mit Daten ausliefern | Festgelegt und vom Product Owner bestaetigt 2026-12-24 (#110, #111): Der Viewer liest beim Seitenaufruf Zonen, Wintersperre, Wetter, Regelstatus und Regenkonfiguration parallel vom Backend und liefert das Dashboard fertig aus. Er wartet hoechstens 1 Sekunde; was dann fehlt, erscheint als „Wird geladen“ und wird nachgeladen. Ein laufender Wetterabruf wird weder abgebrochen noch doppelt gestellt, weil das Backend einen Abbruch als Ausfall des Wetterdienstes wertet. Es gibt keinen Zwischenspeicher im Viewer. Aktualisierungen (Zyklen nach O-33) holt der Browser als HTML ueber `GET BASE_PATH/fragments/dashboard/zones` und `.../weather` (beide Rollen, Fehler als JSON wie O-23) und tauscht nur geaenderte Teile aus; Fokus und aufgeklappte Prognosen bleiben. Scheitern die Zonen, bleibt der letzte Stand mit Fehlermeldung stehen. Dashboard und Statusleiste verwenden eine gemeinsame WebSocket-Verbindung. Die Wintersperre ist ein feststehender Hinweis in der Zonenuebersicht und wird mit den Zonen gelesen; den MQTT-Status fragt nur noch die Services-Seite ab (aendert O-33). Uhrzeiten stehen in der Zeitzone des Viewers (`TZ`), die der des Backends entspricht. Die 24-h-Regenvorhersage (6.1) wird ebenso ausgeliefert (`.../fragments/dashboard/rain`), weiterhin ohne periodischen Abruf. |
 | O-53 | Uebrige Seiten mit Anfangsdaten | Festgelegt und vom Product Owner bestaetigt 2026-12-24 (#110, #113): Sequenzen, Zeitplaene, Services und Einstellungen liefern die Backend-Antworten, die ihr Skript zuerst liest, als JSON-Block in der Seite mit. Der Viewer liest sie parallel und wartet hoechstens 1 Sekunde; was fehlt, fragt das Skript wie bisher selbst ab und zeigt dabei Ladezustand oder Fehler. Jede Antwort wird genau einmal verwendet, danach gilt wieder der Abruf ueber `/api`. Es werden nur Pfade mitgeliefert, die der Rolle der Seite auch ueber `/api` offenstehen. Logs und Hilfe zeigen keinen Zwischenzustand und bleiben unveraendert. |
 | O-54 | Sollwert fuer Tasmota `PulseTime` | Festgelegt und vom Product Owner bestaetigt 2026-12-25 (#114, #119): Globale Option mit Standard 15 Minuten (A5). Eingabefeld in den Einstellungen im Reiter „Anlage“ mit eigener Speichern-Schaltflaeche, ganze Minuten von 1 bis 1080. Der Viewer zeigt keine Geraetewerte; Abweichungen stehen im Log. |
+| O-55 | Laufhistorie im Viewer | Festgelegt und vom Product Owner bestaetigt 2026-12-25 (#118, E1 bis E3): Eigene Seite „Verlauf“ / „History“ unter `BASE_PATH/runs` in der Gruppe Uebersicht fuer beide Rollen (6.5); das Dashboard bleibt unveraendert. Auswertungen wie Minuten je Zone und Woche sind ein spaeteres Issue. Gezeigt werden nur vorhandene Laeufe: Zeitplaene und Feuchte-Automatik, die wegen Wetter oder Wintersperre nicht starten, legen keinen Lauf an und stehen weiter nur im Log; darauf weist die Seite hin. Die Seite kommt wie das Dashboard fertig vom Server (O-52, hoechstens 1 Sekunde Wartezeit) und holt Aenderungen ueber `GET BASE_PATH/fragments/runs`. Sie zeigt zuerst 50 Laeufe, weitere auf Knopfdruck. |
 ### 11.8 Docker-Auslieferung fuer AMD64 und ARM64
 
 Fuer die neue GUI wird ein veroeffentlichtes Docker-Image fuer
@@ -1423,7 +1443,7 @@ Grundsatz der festgelegten Zuordnung:
 
 | Bereich bzw. Aufruf nach 7.2 | `irrigation-users` | `irrigation-admins` |
 |---|---|---|
-| Dashboard, Zonen-, Sequenz- und Zeitplananzeige, Wetter, Regenvorhersage, Hilfe, Wall-Panel, WebSocket-Updates | ja | ja |
+| Dashboard, Zonen-, Sequenz- und Zeitplananzeige, Wetter, Regenvorhersage, Verlauf, Hilfe, Wall-Panel, WebSocket-Updates | ja | ja |
 | Zone starten/stoppen, Sequenz starten, globaler Stopp, `POST /api/weather/refresh` | ja | ja |
 | Sequenzen und Zeitplaene anlegen, aendern, loeschen, aktivieren/deaktivieren | nein | ja |
 | Setup: Verbindungs-/Wettertest, Zonenverwaltung, Wintersperre, Saisonfaktoren, Daily-Check, `GET`/`POST /api/settings/config` | nein | ja |
