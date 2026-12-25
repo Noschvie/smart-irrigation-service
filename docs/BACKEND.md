@@ -253,7 +253,9 @@ Beim Shutdown aktive Laeufe enden `interrupted`. Nach einem unkontrollierten
 Ende noch aktive SQLite-Eintraege werden beim Start mit Abschlusszeit und
 Neustartgrund auf `interrupted` gesetzt; offene Schritte ebenso.
 Es gibt keine Wiederaufnahme und keinen neuen Ventilstart aus diesen Daten.
-Die bestehende Abschaltung aller Ventile beim Shutdown bleibt bestehen.
+Die bestehende Abschaltung aller Ventile beim Shutdown bleibt bestehen; nach
+einem unkontrollierten Ende schliesst das Backend offene Ventile beim
+naechsten Start (siehe "Ventile nach einem Absturz").
 
 Der Viewer kann `/api/runs` pollen und nach jedem WebSocket-Reconnect
 erneut laden, ohne verpasste Events rekonstruieren zu muessen. Kein neues
@@ -337,10 +339,83 @@ sendet der Ablaufsteuerer vorsorglich einen Abschaltbefehl.
 bei Loxone der zugestellte Befehl, bei Tasmota die Meldung des
 Geraets; ein unbestaetigter Tasmota-Befehl aendert `is_active` nicht. Der
 Ablaufsteuerer fuehrt zusaetzlich offene und unklare Ventile; nach einem
-Neustart gelten die als aktiv gespeicherten Zonen als unklar und werden vom
-naechsten Interlock oder Stopp abgeschaltet. `GET /api/zones` und
+Neustart gelten die als aktiv gespeicherten Zonen als unklar und werden
+sofort abgeschaltet (naechster Absatz). `GET /api/zones` und
 `GET /api/zones/{id}` zeigen diesen Stand im Feld `valve_state` (siehe
 unten).
+
+**Ventile nach einem Absturz (#114).** Endet das Backend unkontrolliert
+(Absturz, Stromausfall, `kill -9`), kann ein Ventil offen bleiben. Dagegen
+gibt es zwei voneinander unabhaengige Sicherungen:
+
+1. *Schliessen beim Start.* Das Backend sendet nach dem Start sofort einen
+   Abschaltbefehl an jede Zone, die als aktiv gespeichert ist oder deren
+   Schritt beim Ende gerade lief. Loxone-Zonen kommen gleich an die Reihe,
+   Tasmota-Zonen, sobald MQTT verbunden ist. Schlaegt das Abschalten fehl
+   oder bestaetigt ein Tasmota-Geraet es nicht, wiederholt das Backend den
+   Befehl nach 5 Sekunden, dann mit jeweils doppeltem Abstand bis hoechstens
+   alle 5 Minuten, bis das Ventil nachweislich aus ist. Bis dahin bleibt es
+   `uncertain` und blockiert andere Starts. Jeder Fehlversuch steht im Log,
+   das WebSocket-Ereignis `zone_error` (`phase: stop`) kommt einmal je Zone.
+   Die Historie nennt `system`/`backend_restart` als Ausloeser. Der
+   unterbrochene Lauf wird nicht fortgesetzt. Wird die Zone inzwischen
+   gestartet oder gestoppt oder meldet das Geraet sie als aus, endet die
+   Wiederholung.
+2. *Abschaltung am Geraet.* Kommt das Backend nicht zurueck, hilft nur das
+   Geraet selbst: Tasmota schaltet ein Relais nach Ablauf von `PulseTime`
+   aus. Das Backend liest diesen Wert nur und meldet Abweichungen (naechster
+   Absatz). Loxone-Ausgaenge brauchen eine eigene Zeitbegrenzung in der
+   Loxone-Konfiguration; das Backend kann sie nicht pruefen.
+
+Auch ein von Hand am Geraet eingeschaltetes Ventil wird beim Start
+abgeschaltet, wenn es als aktiv gespeichert war: Das Backend kann es nicht
+von einem vergessenen unterscheiden.
+
+**Tasmota `PulseTime` pruefen (#114).** Das Backend fragt den Wert jedes
+Relais einer Tasmota-Zone taeglich um 3 Uhr (`IRRIGATION_TIMEZONE`) und
+einmal nach dem Start ab, sobald MQTT verbunden ist (leere Nachricht an
+`cmnd/<topic>/PulseTime<n>`, Antwort auf `stat/<topic>/RESULT`). Es aendert
+nichts am Geraet. Je Zone entsteht hoechstens eine Warnung im Log:
+
+| Lage | Meldung im Log (WARN) |
+|---|---|
+| Geraet antwortet nicht | `Tasmota PulseTime unknown: no answer from the device` |
+| Wert 0, Geraet schaltet nie selbst ab | `Tasmota PulseTime is off: the device does not close the valve by itself` |
+| kuerzer als die laengste geplante Laufzeit | `Tasmota PulseTime is shorter than the longest planned run` |
+| ungleich Sollwert | `Tasmota PulseTime deviates from the expected value` |
+
+Danach steht `Tasmota PulseTime checked` mit der Zahl der Relais und der
+abweichenden Zonen im Log. Geplante Laufzeiten sind die Standarddauer, alle
+Sequenzschritte und, wenn die Zone daran teilnimmt, die Feuchte-Automatik
+(hoechstens 30 Minuten). Der Sollwert steht in der Fachoption
+`app.tasmota.pulse_time_minutes`
+(`{"tasmota":{"pulseTimeMinutes":15}}` ueber `GET/POST
+/api/settings/config`, ganze Minuten von 1 bis 1080, Standard 15). Eine
+Aenderung wirkt bei der naechsten Pruefung. Aeltere Datenbanken und Backups
+ohne die Option erhalten den Standard; umgekehrt lehnt eine aeltere
+Backend-Version Datenbanken und Backups mit der Option ab, wie schon bei
+`app.moisture.enabled`.
+
+Einstellen am Geraet: Werte ab 112 sind Sekunden plus 100, 15 Minuten also
+`PulseTime1 1000` in der Tasmota-Konsole (Relais 2: `PulseTime2`).
+
+Festlegungen (vom Product Owner am 2026-12-25 freigegeben):
+
+- **A1:** `PulseTime` wird fest am Geraet eingestellt; das Backend liest nur.
+  So bleibt die Sicherung unabhaengig vom Backend.
+- **A2:** Empfohlen ist ein Wert mindestens 60 Sekunden ueber der laengsten
+  Laufzeit, damit das Backend regulaer abschaltet und nicht das Geraet. Eine
+  Warnung gibt es erst, wenn eine Laufzeit den Geraetewert uebersteigt.
+- **A3:** Die Abschaltung gilt auch, wenn das Relais von Hand am Geraet oder
+  in dessen Weboberflaeche eingeschaltet wird. Das ist gewollt.
+- **A4:** Ist eine Laufzeit laenger als der zuletzt gelesene Geraetewert,
+  startet die Zone trotzdem; im Log steht `zone started for longer than the
+  Tasmota PulseTime: the device closes the valve early`.
+- **A5:** Der Sollwert ist eine globale Option mit Standard 15 Minuten.
+
+Schaltet das Geraet waehrend eines Laufs vorzeitig ab, endet der Schritt
+weiterhin nach der geplanten Zeit als `done`. Das im Laufergebnis kenntlich
+zu machen, ist zurueckgestellt (#114, Teil C).
 
 **Schaltfehler im Detail (BE-02).** Jeder fehlgeschlagene Schaltbefehl
 erreicht den, der ihn ausgeloest hat, als Fehler; Fehler, die kein
@@ -391,7 +466,8 @@ Festlegungen (vom Product Owner am 2026-12-09 freigegeben):
   Interlocks jeden Start einer anderen Zone, bis es nachweislich aus ist,
   etwa durch einen Einzel- oder Globalstopp oder eine Geraetemeldung. Der
   Zustand lebt im Speicher: Nach einem Neustart gelten nur die als aktiv
-  gespeicherten Zonen als `uncertain`.
+  gespeicherten Zonen und die gerade laufender Schritte als `uncertain`, bis
+  das Backend sie geschlossen hat (#114).
 - **Daily-Check.** Siehe Abschnitt Daily-Check: Fehler stehen als `error`
   an der Zone; der Grund nennt die Zahl der Fehler.
 - **Oberflaeche.** Der Viewer wertet die API-Ergebnisse aus; die alte
@@ -536,6 +612,7 @@ Zeitzonenoption).
 | `daily_check` | `daily_check_time`, wenn aktiviert | Daily-Check (siehe unten) |
 | `moisture` | 0, 6, 12 und 18 Uhr | Feuchte-Automatik |
 | `weather` | alle 20 Minuten (:00, :20, :40) | Wetter-Update |
+| `tasmota_pulse_time` | taeglich 3 Uhr | liest `PulseTime` der Tasmota-Relais und protokolliert Abweichungen (#114); schaltet nichts |
 
 Zeitplaene und Daily-Check werden beim Start und nach jeder Aenderung
 ueber die API neu eingeplant. Sommer-/Winterzeit: Eine Uhrzeit, die es beim
@@ -876,6 +953,7 @@ der Zonen und der aktivierten Zonen je Steuerungsart, `mqtt_required` und
 | Globalstopp | Daily-Check und laufende Sequenzschritte laufen weiter (BE-01) | alle Laeufe abgebrochen, auch Automatik in Vorbereitung; Teilfehler als HTTP 502 mit `failed_zones` |
 | Einzelstopp einer Zone aus einem Ablauf | nur die Zone | der ganze Ablauf (E-04) |
 | Programmende | Ventile bleiben offen | alle Ventile werden abgeschaltet |
+| Start nach einem Absturz | offene Ventile bleiben offen | als aktiv gespeicherte Zonen werden abgeschaltet, mit Wiederholung bis zum Erfolg (#114) |
 | `POST /api/zones` | ignoriert Steuerungsart, legt `tasmota` ohne Topic an (BE-03) | Steuerungsart und Ziel Pflicht, sonst 400 (E-05) |
 | Tasmota-Rueckmeldungen | nur fuer beim Verbinden bekannte Geraete (NEW-01) | fuer alle Geraete |
 | `PUT /api/zones/{id}` | speichert ungeprueft | Schwell-/Optimalwert 0..100, Schwelle nicht ueber Optimalwert, Dauer ab 1, sonst 400 |

@@ -278,6 +278,7 @@ func (s *server) publicConfig(c appconfig.Config) map[string]any {
 		"connected": s.MQTT.Connected(),
 	}
 	out["moisture"] = map[string]any{"enabled": c.MoistureEnabled}
+	out["tasmota"] = map[string]any{"pulseTimeMinutes": c.PulseTimeMinutes}
 	return out
 }
 
@@ -315,6 +316,21 @@ func (s *server) postSettingsConfig(w http.ResponseWriter, r *http.Request) {
 		}
 		moisture = &enabled
 	}
+	pulseTime := 0 // 0: not sent
+	if raw, present := body["tasmota"]; present {
+		m, _ := raw.(map[string]any)
+		minutes, ok := m["pulseTimeMinutes"].(float64)
+		if !ok || !appconfig.ValidPulseTimeMinutes(minutes) {
+			failure(w, http.StatusBadRequest, fmt.Sprintf("tasmota.pulseTimeMinutes muss eine ganze Zahl von 1 bis %d sein", appconfig.MaxPulseTimeMinutes))
+			return
+		}
+		pulseTime = int(minutes)
+	}
+	// Saving only these options does not complete the setup.
+	optionsOnly := len(body) > 0
+	for key := range body {
+		optionsOnly = optionsOnly && (key == "moisture" || key == "tasmota")
+	}
 	var zones []store.ZoneName
 	if list, ok := body["zones"].([]any); ok {
 		for _, e := range list {
@@ -339,7 +355,10 @@ func (s *server) postSettingsConfig(w http.ResponseWriter, r *http.Request) {
 			}
 			c.Weather = appconfig.NormalizeWeather(submitted)
 		}
-		if moisture == nil || len(body) > 1 {
+		if pulseTime != 0 {
+			c.PulseTimeMinutes = pulseTime
+		}
+		if !optionsOnly {
 			c.Initialized = true
 		}
 		return nil

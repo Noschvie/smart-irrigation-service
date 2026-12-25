@@ -158,6 +158,12 @@ var deviations = []Deviation{
 		Backends: []string{BackendNode},
 	},
 	{
+		ID: "TASMOTA-PULSE-TIME", Issue: "#114",
+		Summary:  "Node has no expected PulseTime of the Tasmota relays",
+		Target:   "Go exposes tasmota.pulseTimeMinutes (default 15, 1 to 1080)",
+		Backends: []string{BackendNode},
+	},
+	{
 		ID: "BE-05-MOISTURE-STATUS", Issue: "BE-05 (#5)",
 		Summary:  "zones have no moisture_status: a new zone reports moisture 0 like a measured value",
 		Target:   "moisture_status tells valid, missing, stale or invalid; a new zone is missing until a measurement arrives",

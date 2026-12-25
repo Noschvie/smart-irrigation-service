@@ -43,6 +43,9 @@ const (
 	DefaultMinutes   = 10
 )
 
+// MaxMoistureMinutes is the longest duration MoistureDecision decides on.
+const MaxMoistureMinutes = 30
+
 // DefaultMoistureMaxAge is the age after which a moisture measurement is
 // stale.
 const DefaultMoistureMaxAge = 24 * time.Hour
@@ -154,7 +157,7 @@ func MoistureDecision(z store.AutomationZone, now time.Time, maxAge time.Duratio
 	case m > threshold:
 		return Decision{Status: st, Reason: "Noch über Schwellwert"}
 	}
-	minutes := min(DefaultMinutes+(optimal-m)/5*2, 30)
+	minutes := min(DefaultMinutes+(optimal-m)/5*2, MaxMoistureMinutes)
 	return Decision{Water: true, Minutes: minutes, Status: st,
 		Reason: fmt.Sprintf("Zu trocken (%d%%), kein Regen in Sicht", m)}
 }

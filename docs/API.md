@@ -21,6 +21,15 @@ remain stored and can still be updated. The daily check uses seasonally
 adjusted default durations without moisture decisions; weather and winter
 restrictions remain in effect.
 
+### Tasmota PulseTime
+
+`GET /settings/config` returns `tasmota.pulseTimeMinutes` (default `15`), the
+PulseTime the Tasmota relays are expected to be set to.
+`POST /settings/config` accepts `{"tasmota":{"pulseTimeMinutes":15}}`, a whole
+number from 1 to 1080, without changing the other settings. The backend reads
+the devices daily at 3 a.m. and after a start and logs deviations; it never
+changes them (see `BACKEND.md`, "Tasmota `PulseTime` pruefen").
+
 ### Zone Management
 - `POST /zones/:id/start` - Start zone
 - `POST /zones/:id/stop` - Stop zone

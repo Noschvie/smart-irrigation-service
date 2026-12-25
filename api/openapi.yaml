@@ -2559,6 +2559,8 @@ components:
       properties:
         moisture:
           $ref: '#/components/schemas/MoistureConfig'
+        tasmota:
+          $ref: '#/components/schemas/TasmotaConfig'
         loxone:
           type: object
           properties:
@@ -2616,6 +2618,8 @@ components:
       properties:
         moisture:
           $ref: '#/components/schemas/MoistureConfig'
+        tasmota:
+          $ref: '#/components/schemas/TasmotaConfig'
         weather:
           type: object
           properties:
@@ -2660,6 +2664,17 @@ components:
           type: boolean
           default: true
           description: Globale Bodenfeuchtefunktion; bei false keine Feuchte-Automatik oder MQTT-Feuchteabos.
+
+    TasmotaConfig:
+      type: object
+      required: [pulseTimeMinutes]
+      properties:
+        pulseTimeMinutes:
+          type: integer
+          minimum: 1
+          maximum: 1080
+          default: 15
+          description: Sollwert fuer PulseTime der Tasmota-Relais in Minuten. Das Backend liest die Geraete taeglich und protokolliert Abweichungen, aendert sie aber nicht.
 
     DailyCheck:
       type: object

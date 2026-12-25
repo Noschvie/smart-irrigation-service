@@ -507,3 +507,32 @@ func TestNoLegacyPagesAndHeaders(t *testing.T) {
 		t.Errorf("preflight: %d %v", rec.Code, rec.Header())
 	}
 }
+
+func TestPulseTimeSetting(t *testing.T) {
+	e := newEnv(t)
+	value := func() any {
+		t.Helper()
+		return expect(t, e.do("GET", "/api/settings/config", nil), 200).object(t)["tasmota"].(map[string]any)["pulseTimeMinutes"]
+	}
+	post := func(v any, status int) {
+		t.Helper()
+		expect(t, e.do("POST", "/api/settings/config", map[string]any{"tasmota": v}), status)
+	}
+	if v := value(); v != 15.0 {
+		t.Fatalf("default %v, want 15", v)
+	}
+	initialized := e.cfg.Get().Initialized
+	post(map[string]any{"pulseTimeMinutes": 20}, 200)
+	if v := value(); v != 20.0 || e.cfg.Get().Initialized != initialized {
+		t.Fatalf("saved %v, initialized %v", v, e.cfg.Get().Initialized)
+	}
+	for _, v := range []any{nil, 15, map[string]any{}, map[string]any{"pulseTimeMinutes": "15"}, map[string]any{"pulseTimeMinutes": 0},
+		map[string]any{"pulseTimeMinutes": 1.5}, map[string]any{"pulseTimeMinutes": 1081}} {
+		post(v, 400)
+	}
+	// Other settings leave the value alone.
+	expect(t, e.do("POST", "/api/settings/config", map[string]any{"moisture": map[string]any{"enabled": true}}), 200)
+	if v := value(); v != 20.0 {
+		t.Fatalf("value %v after other changes, want 20", v)
+	}
+}
