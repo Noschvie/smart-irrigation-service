@@ -154,6 +154,19 @@ func TestRunsFilter(t *testing.T) {
 	}
 }
 
+func TestRunsZoneFilterIsSortedByName(t *testing.T) {
+	h := runsBackend(t, map[string]string{"/api/runs": `{"runs":[]}`, "/api/zones": `[
+		{"id":1,"name":"Zone 10"},{"id":2,"name":"Zone 2"},{"id":3,"name":"Terrasse"},{"id":4,"name":"zone 1"},
+		{"id":5,"name":"Übergang"},{"id":6,"name":"Äpfel"},{"id":7,"name":"Beet"},{"id":8,"name":" Rasen"},{"id":12,"name":null},{"id":9,"name":"Zone 02"}
+	]`}).handler("", user)
+	_, list, _ := strings.Cut(get(t, h, "/runs").body, `id="runs-zone"`)
+	list, _, _ = strings.Cut(list, "</select>")
+	want := "Alle Zonen Äpfel Beet Rasen Terrasse Übergang zone 1 Zone 2 Zone 02 Zone 10 Zone 12"
+	if got := plain("<x " + list); got != want {
+		t.Errorf("zones:\n got %s\nwant %s", got, want)
+	}
+}
+
 func TestRunsAppearInSteps(t *testing.T) {
 	var runs []string
 	for i := range 120 {
