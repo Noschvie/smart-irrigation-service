@@ -100,6 +100,11 @@ backend) used [Semantic Versioning](https://semver.org/).
   bieten Stopp an. Admins erhalten Anzahl und Link zur Zonenverwaltung. Diese und
   die Planungseditoren zeigen weiterhin alle Zonen.
 
+### Removed
+- `MODULARIZATION.md` und `MQTT-Retained-Messages-Optimierte-Strategie.md`:
+  Beide beschrieben nur das entfernte Node-Backend. Aufbau und MQTT-Themen des
+  Go-Backends stehen in `docs/BACKEND.md`.
+
 ### Fixed
 - Nach einem Absturz oder Stromausfall schliesst das Backend beim Start alle
   Ventile, die als offen gespeichert sind, und wiederholt das bis zum Erfolg
