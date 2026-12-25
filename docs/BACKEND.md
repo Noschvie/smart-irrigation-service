@@ -756,9 +756,11 @@ Festlegungen (D1 bis D5 vom Product Owner am 2026-12-25 angenommen):
    den Regeln des Schedulers (fehlende Uhrzeit eine Stunde spaeter, doppelte
    beim ersten Auftreten). `hours` zaehlt echte Stunden. `end` gehoert nicht
    mehr zur Pause: Ein Zeitplan genau zum Ende startet.
-5. **Grenzen:** Fehlender oder vergangener `start` bedeutet jetzt. Dauer und
-   Vorlauf sind auf 366 Tage begrenzt, damit eine vertippte Jahreszahl die
-   Automatik nicht dauerhaft abschaltet. Sonst `400`.
+5. **Grenzen:** Fehlender oder vergangener `start` bedeutet jetzt. Eine Pause
+   dauert hoechstens 10 Tage (`hours` bis 240; bei `start`/`end` zaehlen
+   Kalendertage, auch ueber die Zeitumstellung), damit eine vergessene Pause
+   den Garten nicht austrocknet. Sie beginnt hoechstens 366 Tage im Voraus.
+   Sonst `400`. Vom Product Owner festgelegt am 2026-12-25.
 6. **Nicht nachgeholt:** Laeufe waehrend der Pause entfallen. Uebersprungene
    Zeitplaene und Feuchte-Automatik stehen mit Grund `Pause aktiv` im Log,
    der Daily-Check auch in Ergebnis und Laufhistorie.

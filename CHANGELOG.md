@@ -13,7 +13,7 @@ backend) used [Semantic Versioning](https://semver.org/).
 
 ### Added
 - Pause der Automatik (#117): Im Dashboard laesst sich die Automatik fuer 24,
-  48 oder 72 Stunden oder einen freien Zeitraum aussetzen und jederzeit
+  48 oder 72 Stunden oder einen freien Zeitraum bis 10 Tage aussetzen und jederzeit
   vorzeitig fortsetzen, fuer beide Rollen. Zeitplaene, Daily-Check und
   Feuchte-Automatik starten dann nicht (Grund `Pause aktiv`) und werden nicht
   nachgeholt; danach laufen sie von selbst weiter, auch nach einem Neustart.

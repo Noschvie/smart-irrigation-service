@@ -15,12 +15,13 @@ import (
 // Pause of the automations (#117): exactly one period, without effect on
 // manual starts and running irrigation.
 
-// maxPauseDays limits the length of a pause and how far ahead it may
-// begin, so that a mistyped year does not switch the automations off for
-// good.
-const maxPauseDays = 366
-
-const maxPause = maxPauseDays * 24 * time.Hour
+// A pause lasts at most ten days (product owner, 2026-12-25), so that a
+// forgotten one does not dry out the garden. It may be planned up to
+// maxPauseLead ahead, which catches a mistyped year.
+const (
+	maxPauseDays = 10
+	maxPauseLead = 366 * 24 * time.Hour
+)
 
 const (
 	msgPauseNotLoaded = "Pause konnte nicht geladen werden"
@@ -84,7 +85,7 @@ func (s *server) pauseBody(body map[string]any) (store.Pause, error) {
 		}
 		h, ok := body["hours"].(float64)
 		if !ok || h != float64(int64(h)) || h < 1 || h > maxPauseDays*24 {
-			return store.Pause{}, errBadField("hours muss eine ganze Zahl von 1 bis 8784 sein")
+			return store.Pause{}, errBadField("hours muss eine ganze Zahl von 1 bis 240 sein")
 		}
 		return store.Pause{Start: now, End: now.Add(time.Duration(h) * time.Hour)}, nil
 	}
@@ -109,8 +110,11 @@ func (s *server) pauseBody(body map[string]any) (store.Pause, error) {
 		return store.Pause{}, errBadField("Das Ende der Pause muss in der Zukunft liegen")
 	case !end.After(start):
 		return store.Pause{}, errBadField("Das Ende der Pause muss nach dem Beginn liegen")
-	case start.Sub(now) > maxPause || end.Sub(start) > maxPause:
-		return store.Pause{}, errBadField("Die Pause darf höchstens 366 Tage dauern und muss innerhalb von 366 Tagen beginnen")
+	case end.After(start.In(s.Location).AddDate(0, 0, maxPauseDays)):
+		// Calendar days: the same wall-clock time also across a DST change.
+		return store.Pause{}, errBadField("Die Pause darf höchstens 10 Tage dauern")
+	case start.Sub(now) > maxPauseLead:
+		return store.Pause{}, errBadField("Die Pause muss innerhalb von 366 Tagen beginnen")
 	}
 	return store.Pause{Start: start, End: end}, nil
 }

@@ -44,6 +44,9 @@ func TestPauseRoutes(t *testing.T) {
 		// a repeated time is its first occurrence.
 		{"end of summer time", map[string]any{"start": "2026-10-24T06:00", "end": "2026-10-26T06:00"}, false,
 			"2026-10-24T06:00:00+02:00", "2026-10-26T06:00:00+01:00"},
+		{"ten days across the end of summer time", map[string]any{"start": "2026-10-20T06:00", "end": "2026-10-30T06:00"}, false,
+			"2026-10-20T06:00:00+02:00", "2026-10-30T06:00:00+01:00"},
+		{"most hours", map[string]any{"hours": 240}, true, "2026-08-01T00:30:00+02:00", "2026-08-11T00:30:00+02:00"},
 		{"repeated hour", map[string]any{"start": "2026-10-24T06:00", "end": "2026-10-25T02:30"}, false,
 			"2026-10-24T06:00:00+02:00", "2026-10-25T02:30:00+02:00"},
 		{"skipped hour", map[string]any{"start": "2027-03-27T06:00", "end": "2027-03-28T02:30"}, false,
@@ -60,15 +63,16 @@ func TestPauseRoutes(t *testing.T) {
 			}
 		})
 	}
-	check(changes, 8)
+	check(changes, 10)
 
 	before := expect(t, e.do("GET", path, nil), 200).object(t)
 	for _, body := range []any{
-		map[string]any{}, map[string]any{"hours": 0}, map[string]any{"hours": 1.5}, map[string]any{"hours": "24"}, map[string]any{"hours": 8785},
+		map[string]any{}, map[string]any{"hours": 0}, map[string]any{"hours": 1.5}, map[string]any{"hours": "24"}, map[string]any{"hours": 241},
 		map[string]any{"hours": 24, "end": "2026-08-02T00:00"}, map[string]any{"start": "2026-08-02T00:00"},
 		map[string]any{"end": "2026-07-31T00:00"}, map[string]any{"end": "morgen"}, map[string]any{"end": 5},
 		map[string]any{"start": 5, "end": "2026-08-02T00:00"},
 		map[string]any{"start": "2026-08-10T06:00", "end": "2026-08-03T06:00"},
+		map[string]any{"start": "2026-08-03T06:00", "end": "2026-08-13T06:01"},
 		map[string]any{"end": "2206-08-02T00:00"}, map[string]any{"start": "2028-08-01T00:00", "end": "2028-08-02T00:00"},
 	} {
 		if o := expect(t, e.do("POST", path, body), 400).object(t); o["success"] != false || o["error"] == "" {
@@ -76,7 +80,7 @@ func TestPauseRoutes(t *testing.T) {
 		}
 	}
 	check(expect(t, e.do("GET", path, nil), 200).object(t), before)
-	check(changes, 8)
+	check(changes, 10)
 
 	for range 2 { // ending twice is no error
 		check(expect(t, e.do("DELETE", path, nil), 200).object(t)["pause"], any(none))
