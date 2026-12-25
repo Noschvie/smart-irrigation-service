@@ -36,10 +36,10 @@ type Daily struct {
 	Location     *time.Location
 }
 
-// wallTime returns the instant of the wall-clock time h:m on the day
+// WallTime returns the instant of the wall-clock time h:m on the day
 // y-mo-d in loc. A time in a DST gap is moved forward by the gap (as
 // time.Date does); an ambiguous time resolves to its first occurrence.
-func wallTime(y int, mo time.Month, d, h, m int, loc *time.Location) time.Time {
+func WallTime(y int, mo time.Month, d, h, m int, loc *time.Location) time.Time {
 	t := time.Date(y, mo, d, h, m, 0, 0, loc)
 	// time.Date picks one of two instants for a repeated wall-clock time;
 	// take the earlier one if it shows the same wall-clock time.
@@ -67,7 +67,7 @@ func (s Daily) Next(t time.Time) time.Time {
 			continue
 		}
 		dy, dmo, dd := day.Date()
-		if c := wallTime(dy, dmo, dd, s.Hour, s.Minute, loc); c.After(t) {
+		if c := WallTime(dy, dmo, dd, s.Hour, s.Minute, loc); c.After(t) {
 			return c
 		}
 	}

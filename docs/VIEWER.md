@@ -176,14 +176,14 @@ unveraendertem Pfad und Query weitergeleitet, wenn alle Pruefungen bestehen:
 1. Methode und Pfad stehen in der Positivliste: GUI-Core nach
    [7.2](WEB-GUI-SPEZIFIKATION.md#72-endpunktmatrix-des-gui-core) einschliesslich
    `GET /api/weather/status` (BE-12) sowie `GET /api/runs` und
-   `GET /api/runs/{id}` (BE-11, 7.3) und `GET /api/scheduler/timezones`
-   (BE-10, O-26). IDs muessen positive Dezimalzahlen ohne
+   `GET /api/runs/{id}` (BE-11, 7.3), `GET /api/scheduler/timezones`
+   (BE-10, O-26) und `/api/settings/pause` (#117, O-56). IDs muessen positive Dezimalzahlen ohne
    fuehrende Null sein, kodierte Schraegstriche werden abgelehnt. Sonst `403`.
 2. Eine Sitzung besteht, sonst `401` (keine Umleitung zur Anmeldung, die GUI
    laedt dann die Seite neu). Ist Keycloak nicht erreichbar: `503`.
 3. Die Rolle passt nach 11.10: `irrigation-users` lesen und bedienen
-   (Zonen starten/stoppen, Sequenz starten, globaler Stopp, Wetter
-   aktualisieren, Status von Wintersperre und MQTT lesen);
+   (Zonen starten/stoppen, Sequenz starten, globaler Stopp, Automatik
+   pausieren, Wetter aktualisieren, Status von Wintersperre und MQTT lesen);
    Konfiguration, Setup, Logs und Export nur `irrigation-admins`. Sonst `403`.
 4. Jeder Aufruf ausser `GET` traegt das CSRF-Token der Sitzung im Header
    `X-CSRF-Token`, sonst `403`.
@@ -244,7 +244,8 @@ Gestaltung nach [6.4](WEB-GUI-SPEZIFIKATION.md#64-wall-panel).
   Uebersicht, Sprache (Deutsch/Englisch) und Abmelden. Alle Texte kommen
   aus den Sprachdateien (`wall.*`); Datum und Wochentag folgen der Sprache.
 - Rein lesend: `GET /api/weather/current`, `/api/weather/forecast`,
-  `/api/zones`, `/api/schedules`, `/api/scheduler/timezones` ueber den
+  `/api/zones`, `/api/schedules`, `/api/scheduler/timezones`,
+  `/api/settings/pause` ueber den
   Viewer sowie der WebSocket `BASE_PATH/ws` (`zone_update`,
   `moisture_update`, `zone_error`). Aktualisierung nach
   [8.2](WEB-GUI-SPEZIFIKATION.md#82-bestehende-refresh-matrix): Uhr jede
@@ -260,6 +261,9 @@ Gestaltung nach [6.4](WEB-GUI-SPEZIFIKATION.md#64-wall-panel).
   (Node-Backend) oder Fehler bleibt die Anzeige eine als Naeherung
   gekennzeichnete Browserzeit; der Ausfall dieses Abrufs macht die
   uebrigen Daten nicht veraltet.
+- Pause (#117, O-56): Ueber den naechsten Zeitplaenen steht „Pause bis …“
+  oder „Pause geplant: …“ in der Zeitzone des Schedulers. Ist die Pause nicht
+  abrufbar, fehlt nur dieser Hinweis.
 - Ruhezustand und Verbindung: Bei `visibilitychange`, `pageshow` aus dem
   Browsercache und `online` gleicht das Panel die REST-Daten ab und baut
   genau eine neue WebSocket-Verbindung auf; die Intervalle werden nur
@@ -338,6 +342,11 @@ WebSocket-Verbindungszustand auf allen normalen Viewer-Seiten.
   ungueltigem oder fehlendem Ziel kann das Backend den Stopp ablehnen.
   Letzte Bewaesserung und Feuchte sind in der kompakten Kachel fuer
   Screenreader beschriftet; deaktivierte Feuchte entfaellt.
+- **Pause der Automatik (#117, O-56):** „Automatik pausieren“ oeffnet einen
+  Dialog mit 24, 48 und 72 Stunden sowie freiem Zeitraum, fuer beide Rollen.
+  Eine laufende oder geplante Pause steht als Hinweis ueber den Zonen, mit
+  „Pause beenden“ bzw. „Pause verwerfen“. Freie Zeiten gehen ohne Offset an
+  das Backend und gelten in dessen Zeitzone. Fehler erscheinen im Dialog.
 - **Start und Stopp:** Start ist genau ein `POST /api/zones/{id}/start` mit
   `{}` (Backend-Standarddauer), Stopp ein `POST .../stop` ohne Body, jeweils
   mit CSRF-Header und ohne automatische Wiederholung. Die Rueckmeldung nennt
@@ -384,8 +393,8 @@ dabei weiter (gemeinsam fuer alle Seiten), weil das Backend einen Abbruch als
 Ausfall des Wetterdienstes wertet. Die Darstellung liegt allein in
 `dashboard.templ`; `dashboard.js` holt dieselben Abschnitte ueber
 `BASE_PATH/fragments/dashboard/zones` bzw. `.../weather` und ersetzt nur
-Elemente mit `data-part`, deren Inhalt sich geaendert hat. Zonen und
-Wintersperre: alle 30 Sekunden, nach Aktionen sofort und nach etwa 2 Sekunden,
+Elemente mit `data-part`, deren Inhalt sich geaendert hat. Zonen,
+Wintersperre und Pause: alle 30 Sekunden, nach Aktionen sofort und nach etwa 2 Sekunden,
 bei `zone_update`, `moisture_update` und `zone_error` sowie nach Verbindungsauf-
 und -abbau. Wetter: alle 5 Minuten. Scheitert der Abruf der Zonen, bleibt der
 letzte Stand mit Fehlermeldung stehen. Uhrzeiten stehen in der Zeitzone des
@@ -450,8 +459,8 @@ steht dort die Nummer.
   Aufgeklappte Einzelheiten und Fokus bleiben. Bei einem Fehler bleibt der
   letzte Stand mit Meldung stehen; im Hintergrund ruht der Abruf.
 - **Grenzen:** 30 Tage, hoechstens 500 abgeschlossene Laeufe; nur geplante
-  Dauer je Zone; Zeitplaene und Feuchte-Automatik, die wegen Wetter oder
-  Wintersperre nicht starten, stehen nur im Log.
+  Dauer je Zone; Zeitplaene und Feuchte-Automatik, die wegen Wetter,
+  Wintersperre oder Pause nicht starten, stehen nur im Log.
 
 **Geprueft:** Darstellung aller Ausloeser und Ergebnisse, Filter, Rollen,
 Unterpfad und fehlende Daten (`runs_test.go`); Aktualisierung, Filter in der

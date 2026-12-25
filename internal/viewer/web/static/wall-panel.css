@@ -572,6 +572,13 @@ footer {
    IRRIGATION PANEL
    ───────────────────────────────────────────────────────────────────────────── */
 
+.pause-note {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
 .irr-section-label {
   font-size: 0.78rem;
   letter-spacing: 0.14em;

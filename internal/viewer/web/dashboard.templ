@@ -4,7 +4,11 @@
 
 package web
 
-import "github.com/Noschvie/smart-irrigation-service/internal/viewer/i18n"
+import (
+	"strconv"
+
+	"github.com/Noschvie/smart-irrigation-service/internal/viewer/i18n"
+)
 
 // DashboardPage arrives with its data (O-52): the browser shows zones and
 // weather in the first picture and only fetches changes afterwards.
@@ -32,6 +36,10 @@ templ DashboardPage(meta PageMeta, view DashboardView) {
 			data-label-device-confirmed={ i18n.Text(ctx, "dashboard.device_confirmed") }
 			data-label-device-unconfirmed={ i18n.Text(ctx, "dashboard.device_unconfirmed") }
 			data-label-winter-locked={ i18n.Text(ctx, "dashboard.winter_locked") }
+			data-label-pause-set={ i18n.Text(ctx, "dashboard.pause_set") }
+			data-label-pause-ended={ i18n.Text(ctx, "dashboard.pause_ended") }
+			data-label-pause-invalid={ i18n.Text(ctx, "dashboard.pause_invalid") }
+			data-label-pause-failed={ i18n.Text(ctx, "dashboard.pause_failed") }
 			data-label-stop-unconfirmed={ i18n.Text(ctx, "dashboard.stop_unconfirmed") }
 			data-label-stop-failed-zones={ i18n.Text(ctx, "dashboard.stop_failed_zones") }
 		>
@@ -53,7 +61,41 @@ templ DashboardPage(meta PageMeta, view DashboardView) {
 					})
 				</div>
 			}
+			@pauseDialog()
 		</div>
+	}
+}
+
+// pauseHours are the quick choices for a pause (#117).
+var pauseHours = []int{24, 48, 72}
+
+// pauseDialog sets the pause of the automations. The times are sent as
+// entered: the backend reads them in its own time zone.
+templ pauseDialog() {
+	@Dialog(DialogSpec{
+		ID:         "pause-dialog",
+		Title:      i18n.Text(ctx, "dashboard.pause_title"),
+		CloseLabel: i18n.Text(ctx, "dashboard.cancel"),
+	}) {
+		<p>{ i18n.Text(ctx, "dashboard.pause_text") }</p>
+		<div class="button-row" role="group" aria-label={ i18n.Text(ctx, "dashboard.pause_from_now") }>
+			for _, hours := range pauseHours {
+				@Button(ButtonSpec{
+					Variant: ButtonSecondary,
+					Label:   i18n.Text(ctx, "dashboard.pause_hours", hours),
+					Attrs:   templ.Attributes{"data-pause-hours": strconv.Itoa(hours)},
+				})
+			}
+		</div>
+		<form class="pause-form" data-pause-form hx-boost="false">
+			<h3>{ i18n.Text(ctx, "dashboard.pause_period") }</h3>
+			@TextField(FieldSpec{ID: "pause-start", Type: "datetime-local", Label: i18n.Text(ctx, "dashboard.pause_start"), Hint: i18n.Text(ctx, "dashboard.pause_start_hint")})
+			@TextField(FieldSpec{ID: "pause-end", Type: "datetime-local", Label: i18n.Text(ctx, "dashboard.pause_end"), Hint: i18n.Text(ctx, "dashboard.pause_zone_hint"), Required: true})
+			<p class="field-error" role="alert" data-pause-error hidden></p>
+			<div class="dialog-actions dialog-confirm">
+				@Button(ButtonSpec{Variant: ButtonSecondary, Label: i18n.Text(ctx, "dashboard.pause_save"), Submit: true})
+			</div>
+		</form>
 	}
 }
 
@@ -69,15 +111,32 @@ templ dashboardZones(v ZonesView) {
 				<h2 id="zones-title">{ i18n.Text(ctx, "dashboard.zones") }</h2>
 				<p class="subtitle" data-part="zones-updated">{ v.updatedText(ctx) }</p>
 			</div>
-			@Button(ButtonSpec{
-				Variant: ButtonDanger,
-				Label:   i18n.Text(ctx, "dashboard.stop_all"),
-				Attrs:   DialogTrigger("stop-all-dialog"),
-			})
+			<div class="button-row">
+				@Button(ButtonSpec{
+					Variant: ButtonSecondary,
+					Label:   i18n.Text(ctx, "dashboard.pause_open"),
+					Attrs:   DialogTrigger("pause-dialog"),
+				})
+				@Button(ButtonSpec{
+					Variant: ButtonDanger,
+					Label:   i18n.Text(ctx, "dashboard.stop_all"),
+					Attrs:   DialogTrigger("stop-all-dialog"),
+				})
+			</div>
 		</div>
 		<div class="dashboard-warning" data-part="winter" role="status" hidden?={ !v.Winter }>
 			if v.Winter {
 				{ i18n.Text(ctx, "dashboard.winter_active") }
+			}
+		</div>
+		<div class="dashboard-warning dashboard-pause" data-part="pause" role="status" hidden?={ !v.Pause.set() }>
+			if v.Pause.set() {
+				<span>{ v.pauseText(ctx) }</span>
+				@Button(ButtonSpec{
+					Variant: ButtonSecondary,
+					Label:   v.pauseEndLabel(ctx),
+					Attrs:   templ.Attributes{"data-pause-end": ""},
+				})
 			}
 		</div>
 		<div class="zone-grid" data-part="zones" data-zone-list tabindex="-1" aria-busy={ boolString(v.State == StatePending) }>

@@ -415,13 +415,13 @@ func TestMQTTClearRetained(t *testing.T) {
 	expect(t, e.do("POST", "/api/mqtt/clear-retained", nil), 503)
 	e.mqtt.connected = true
 	o := expect(t, e.do("POST", "/api/mqtt/clear-retained", nil), 200).object(t)
-	// 5 system topics, status and detail of 12 zones.
-	if o["success"] != true || o["cleared"] != 29.0 {
+	// 7 system topics, status and detail of 12 zones.
+	if o["success"] != true || o["cleared"] != 31.0 {
 		t.Fatalf("clear-retained %v", o)
 	}
 	m := e.mqtt.messages()
-	if len(m) != 29 || m[0] != (published{"irrigation/status/system", "", true}) ||
-		m[28] != (published{"irrigation/detail/zone/12", "", true}) {
+	if len(m) != 31 || m[0] != (published{"irrigation/status/system", "", true}) ||
+		m[30] != (published{"irrigation/detail/zone/12", "", true}) {
 		t.Errorf("published %v", m)
 	}
 }

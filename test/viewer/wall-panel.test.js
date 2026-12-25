@@ -64,7 +64,7 @@ function browser() {
     unavailable: 'unavailable', stale: 'stale', session: 'session ended', today: 'today', week: 'week',
     updated: 'updated', active: 'active', noSchedules: 'no schedules', zone: 'zone',
     zoneError: 'switching error', conditionClear: 'clear', conditionUnknown: 'unknown',
-    scheduleTimezone: 'approximation'
+    scheduleTimezone: 'approximation', pauseActive: 'Paused until %s', pausePlanned: 'Pause planned: %s to %s'
   };
   get('signIn').href = '/irrigation/auth/login?return=%2Fwall-panel';
   const documentEvents = {};
@@ -87,6 +87,8 @@ function browser() {
       if (options.tzStatus !== 200) return { status: options.tzStatus, ok: false };
       return response({ success: true, weekly_schedules: options.zone ?? null, daily_check: options.zone ?? null });
     }
+    if (path.endsWith('/api/settings/pause') && options.pause === 'error') return { status: 503, ok: false };
+    if (path.endsWith('/api/settings/pause')) return response(options.pause ?? { active: false, start: null, end: null });
     if (path.endsWith('/api/weather/current')) return response({ current: { temperature: 0, condition: 'clear' } });
     return response({});
   };
@@ -176,6 +178,27 @@ test('disabled moisture stays hidden after a queued moisture update', async () =
   assert.equal(b.get('zoneList').children[0].children.length, 2);
   b.sockets[0].emit('message', { data: JSON.stringify({ type: 'moisture_update', data: { zone_id: 1, moisture: 17 } }) });
   assert.equal(b.get('zoneList').children[0].children.length, 2);
+});
+
+test('the pause is shown in the zone of the scheduler; an unknown one hides nothing', async () => {
+  const b = browser();
+  b.options.zone = 'Europe/Vienna';
+  const reload = async pause => {
+    b.options.pause = pause;
+    b.intervals.find(i => i.delay === 30000).fn();
+    await settle();
+  };
+  await settle();
+  assert.equal(b.get('pauseNote').hidden, true);
+  await reload({ active: true, start: '2027-08-03T04:00:00Z', end: '2027-08-10T04:00:00Z' });
+  assert.equal(b.get('pauseNote').hidden, false);
+  assert.equal(b.get('pauseNote').textContent, 'Paused until 10/08, 06:00');
+  await reload({ active: false, start: '2027-08-03T04:00:00Z', end: '2027-08-10T04:00:00Z' });
+  assert.equal(b.get('pauseNote').textContent, 'Pause planned: 03/08, 06:00 to 10/08, 06:00');
+  await reload('error');
+  assert.equal(b.get('pauseNote').hidden, true);
+  assert.equal(b.get('zoneList').children.length, 1);
+  assert.match(b.get('irrStatus').textContent, /^0 active/);
 });
 
 test('filter precedes the nine-zone limit and retains running and uncertain legacy zones', async () => {

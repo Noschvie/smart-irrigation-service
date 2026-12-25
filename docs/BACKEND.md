@@ -608,7 +608,7 @@ Zeitzonenoption).
 
 | Auftrag | Zeit | Wirkung |
 |---|---|---|
-| Zeitplan `schedule_<id>` | Uhrzeit und Wochentage des Zeitplans | startet die Sequenz als Lauf `schedule` (Historie `schedule`/`schedule_<id>`); nicht unter Wintersperre, nicht wenn das Wetter es verbietet |
+| Zeitplan `schedule_<id>` | Uhrzeit und Wochentage des Zeitplans | startet die Sequenz als Lauf `schedule` (Historie `schedule`/`schedule_<id>`); nicht unter Wintersperre, nicht waehrend einer Pause, nicht wenn das Wetter es verbietet |
 | `daily_check` | `daily_check_time`, wenn aktiviert | Daily-Check (siehe unten) |
 | `moisture` | 0, 6, 12 und 18 Uhr | Feuchte-Automatik |
 | `weather` | alle 20 Minuten (:00, :20, :40) | Wetter-Update |
@@ -661,7 +661,11 @@ Abdeckung: `TestSchedulerTimezones`, `TestDailyNextAcrossTimezones`,
 `TestSchedulerTimezones` (Go: beide Felder `Europe/Vienna`; Node:
 erwartete Abweichung BE-10-SCHEDULER-TIMEZONES, 404).
 
+**Pause (#117).** Zeitplaene, Daily-Check und Feuchte-Automatik pruefen
+beim Start die Pause, siehe Abschnitt "Pause der Automatik".
+
 **Daily-Check.** Wintersperre: kein Lauf, Grund `Wintersperre aktiv`.
+Pause: kein Lauf, Grund `Pause aktiv`, Ende zusaetzlich in `pausedUntil`.
 Sonst Sequenzmodus (konfigurierte Sequenz als Lauf `daily_check`) oder
 Einzelzonenmodus: aktivierte Zonen nach Prioritaet, Entscheidung nach
 Feuchte und Saison wie in Schritt 5, ein Lauf mit 60 Sekunden Pause
@@ -682,8 +686,8 @@ Fehler` auch abgebrochene und gescheiterte Schritte.
 
 **Feuchte-Automatik.** Aktivierte Zonen mit `auto_water_enabled` und
 gueltiger Messung bis zum Schwellwert, nacheinander in einem Lauf
-`moisture` mit 5 Sekunden Pause; nicht unter Wintersperre, nicht wenn das
-Wetter es verbietet.
+`moisture` mit 5 Sekunden Pause; nicht unter Wintersperre, nicht waehrend
+einer Pause der Automatik, nicht wenn das Wetter es verbietet.
 
 **Wetter.** Open-Meteo und OpenWeatherMap wie im Node-Backend: Cache
 20 Minuten, Regenmenge im Prognosezeitraum `>=` Schwelle oder Temperatur
@@ -710,6 +714,8 @@ Detail"). Den Grund der Wetterentscheidung liefert
 | `<baseTopic>/status/system` | gesendet | `Online` nach jedem Verbinden, `Offline` beim Beenden und als Last Will |
 | `<baseTopic>/detail/system/version`, `uptime` | gesendet | Version, Zeitpunkt des Verbindens (ms) |
 | `<baseTopic>/status/winter-mode` | gesendet | `active`/`inactive` nach dem Verbinden und bei jeder Aenderung |
+| `<baseTopic>/status/pause` | gesendet | `active`/`inactive` nach dem Verbinden, bei jeder Aenderung sowie zu Beginn und Ende der Pause |
+| `<baseTopic>/detail/pause` | gesendet | JSON mit `active`, `start` und `end` (Zeitpunkte mit Offset oder `null`), zugleich mit `status/pause`; zeigt auch eine geplante Pause |
 
 Die Verbindung wird alle 5 Sekunden neu versucht; Abonnements und
 Systemstatus werden nach jedem Verbinden erneuert.
@@ -724,6 +730,48 @@ Tasmota-Rueckmeldungen `zone_name`, `source: tasmota_feedback`,
 Schaltfehler (BE-02, Abschnitt Ablaufsteuerung). `zone_update` kommt nur
 fuer bekannte Zustaende, nicht nach einem unbestaetigten Tasmota-Befehl.
 Ein Client, der 64 Nachrichten im Rueckstand ist, wird getrennt.
+
+### Pause der Automatik (#117)
+
+Genau ein Zeitraum, in dem keine Automatik startet, gespeichert in der
+Tabelle `automation_pause` (Migration 4). Er uebersteht einen Neustart.
+
+| Aufruf | Wirkung |
+|---|---|
+| `GET /api/settings/pause` | `active`, `start`, `end`; ohne Pause und nach ihrem Ende sind beide Zeiten `null`, eine geplante Pause hat `active: false` |
+| `POST /api/settings/pause` | `{"hours":24}` ab jetzt oder `{"start":...,"end":...}`; ersetzt eine vorhandene Pause |
+| `DELETE /api/settings/pause` | beendet oder verwirft die Pause; ohne Pause ebenfalls `200` |
+
+Festlegungen (D1 bis D5 vom Product Owner am 2026-12-25 angenommen):
+
+1. **Manuelle Starts bleiben erlaubt** (D1), auch `POST
+   /api/schedules/{id}/run` und MQTT-Befehle. Die Wintersperre bleibt
+   unveraendert und wird vor der Pause geprueft.
+2. **Laufende Bewaesserung laeuft zu Ende** (D2); zum Abbrechen gibt es den
+   Globalstopp.
+3. **Genau ein Zeitraum** (D4). Per MQTT wird die Pause nur gemeldet, nicht
+   gesetzt (D5).
+4. **Zeiten:** `start` und `end` mit Offset (RFC 3339) oder als Ortszeit
+   `JJJJ-MM-TTThh:mm` in `IRRIGATION_TIMEZONE`, bei der Zeitumstellung nach
+   den Regeln des Schedulers (fehlende Uhrzeit eine Stunde spaeter, doppelte
+   beim ersten Auftreten). `hours` zaehlt echte Stunden. `end` gehoert nicht
+   mehr zur Pause: Ein Zeitplan genau zum Ende startet.
+5. **Grenzen:** Fehlender oder vergangener `start` bedeutet jetzt. Eine Pause
+   dauert hoechstens 10 Tage (`hours` bis 240; bei `start`/`end` zaehlen
+   Kalendertage, auch ueber die Zeitumstellung), damit eine vergessene Pause
+   den Garten nicht austrocknet. Sie beginnt hoechstens 366 Tage im Voraus.
+   Sonst `400`. Vom Product Owner festgelegt am 2026-12-25.
+6. **Nicht nachgeholt:** Laeufe waehrend der Pause entfallen. Uebersprungene
+   Zeitplaene und Feuchte-Automatik stehen mit Grund `Pause aktiv` im Log,
+   der Daily-Check auch in Ergebnis und Laufhistorie.
+
+Die Pause ist Betriebszustand wie die Wintersperre: Sie steht nicht im
+Backup, und `POST /api/database/reset` loescht sie.
+
+Tests: `internal/store` (`TestPause`), `internal/irrigation`
+(`TestPauseBlocksAutomationsOnly`), `internal/api` (`TestPauseRoutes`, auch
+Zeitumstellung), `cmd/irrigationd` (`TestPauseStatus`); Konformitaet:
+`TestPause` (Node: Abweichung `PAUSE`, 404).
 
 ### Regenwahrscheinlichkeiten im Detail (BE-09)
 
@@ -919,7 +967,7 @@ sein; das gilt jetzt auch fuer das Schalten von Loxone-Zonen.
 (400, wie in `openapi.yaml` beschrieben; das Node-Backend sendete ohne
 `value` den Text `undefined`). `POST /api/mqtt/clear-retained` loescht
 dieselben retained Topics wie das Node-Backend (Systemstatus,
-Wintersperre, Daily-Check, Version, Laufzeit, Status und Detail je Zone).
+Wintersperre, Pause, Daily-Check, Version, Laufzeit, Status und Detail je Zone).
 `POST /api/tasmota/test` fragt `cmnd/<topic>/POWER<relay>` ab und wartet
 3 Sekunden auf die Antwort des Geraets (auch fuer Geraete ohne Zone);
 `relay` fehlt oder 0: Relais 1, negativ: 400. `POST /api/tasmota/query-all`

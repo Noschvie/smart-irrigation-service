@@ -103,7 +103,34 @@ type ZonesView struct {
 	Now    time.Time
 	Zones  []Zone
 	Winter bool
+	Pause  automationPause
 	Admin  bool
+}
+
+// automationPause is GET /api/settings/pause (#117): without a pause, and
+// if it is unknown, both times are missing.
+type automationPause struct {
+	Active flag            `json:"active"`
+	Start  lenient[string] `json:"start"`
+	End    lenient[string] `json:"end"`
+}
+
+func (p automationPause) set() bool { return p.End.V != "" }
+
+func (v ZonesView) pauseText(ctx context.Context) string {
+	lang, loc := i18n.From(ctx), v.Now.Location()
+	end := formatDateTime(lang, v.Pause.End.V, loc)
+	if v.Pause.Active {
+		return text(ctx, "pause_active", end)
+	}
+	return text(ctx, "pause_planned", formatDateTime(lang, v.Pause.Start.V, loc), end)
+}
+
+func (v ZonesView) pauseEndLabel(ctx context.Context) string {
+	if v.Pause.Active {
+		return text(ctx, "pause_stop")
+	}
+	return text(ctx, "pause_discard")
 }
 
 func (v ZonesView) visible() []Zone {
