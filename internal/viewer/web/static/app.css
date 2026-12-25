@@ -531,6 +531,7 @@ h1 { margin-bottom: 4px; font: 600 var(--fs-h1) / 1.2 var(--font-sans); letter-s
 .weather-current .weather-facts { margin-top: var(--space-3); }
 .weather-rules h3, .forecast-summary h3, .daily-forecast h3 { margin: 0 0 var(--space-2); font-size: var(--fs-h2); font-weight: 600; }
 .weather-rules p { margin-bottom: var(--space-2); }
+.weather-rules .field-hint + h3 { margin-top: var(--space-4); }
 .dashboard-warning { margin-bottom: var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--warning-line); border-radius: var(--radius-control); background: var(--warning-soft); color: var(--warning); font-size: var(--fs-body); font-weight: 500; }
 .dashboard-pause { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
 .dashboard-pause > span { min-width: 0; flex: 1 1 16rem; }
@@ -642,6 +643,7 @@ h1 { margin-bottom: 4px; font: 600 var(--fs-h1) / 1.2 var(--font-sans); letter-s
 }
 .run-step-zone { overflow-wrap: anywhere; }
 .run-step-note { color: var(--muted); font-size: var(--fs-meta); grid-column: 1 / -1; overflow-wrap: anywhere; }
+.run-factor { margin: 0; padding: 0 var(--space-3) var(--space-2) calc(var(--space-3) + 1rem + var(--space-4)); color: var(--muted); font-size: var(--fs-small); }
 .run-steps-empty { padding: 0 var(--space-3) var(--space-3) calc(var(--space-3) + 1rem + var(--space-4)); color: var(--muted); }
 .runs-more { margin-bottom: var(--space-3); }
 .runs-page .field-hint { margin: 0 0 var(--space-1); }
@@ -707,7 +709,7 @@ h1 { margin-bottom: 4px; font: 600 var(--fs-h1) / 1.2 var(--font-sans); letter-s
 	.run > summary > .run-badge { grid-row: 1; }
 	.run-what { grid-column: 2 / -1; }
 	.run-duration { grid-column: 2 / -1; }
-	.run-steps, .run-steps-empty { padding-left: var(--space-3); }
+	.run-steps, .run-steps-empty, .run-factor { padding-left: var(--space-3); }
 	.run-steps > li { grid-template-columns: minmax(0, 1fr) auto; }
 	.run-step-planned { grid-column: 1; }
 	.run-steps .run-badge { grid-column: 2; grid-row: 1 / span 2; }

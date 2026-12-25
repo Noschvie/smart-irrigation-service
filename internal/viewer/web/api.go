@@ -164,8 +164,10 @@ func apiPermission(method string, requestURL *url.URL) (adminOnly, allowed bool)
 		return false, method == http.MethodGet
 	case "/api/weather/complete", "/api/weather/current",
 		"/api/weather/forecast", "/api/weather/forecast-hourly",
-		"/api/weather/status", "/api/config/ws-port":
+		"/api/weather/status", "/api/weather/irrigation-factor", "/api/config/ws-port":
 		return false, method == http.MethodGet
+	case "/api/weather/reference-evapotranspiration":
+		return true, method == http.MethodGet
 	case "/api/weather/refresh":
 		return false, method == http.MethodPost
 	case "/api/logs":

@@ -177,8 +177,10 @@ unveraendertem Pfad und Query weitergeleitet, wenn alle Pruefungen bestehen:
    [7.2](WEB-GUI-SPEZIFIKATION.md#72-endpunktmatrix-des-gui-core) einschliesslich
    `GET /api/weather/status` (BE-12) sowie `GET /api/runs` und
    `GET /api/runs/{id}` (BE-11, 7.3), `GET /api/scheduler/timezones`
-   (BE-10, O-26) und `/api/settings/pause` (#117, O-56). IDs muessen positive Dezimalzahlen ohne
-   fuehrende Null sein, kodierte Schraegstriche werden abgelehnt. Sonst `403`.
+   (BE-10, O-26), `/api/settings/pause` (#117, O-56),
+   `GET /api/weather/irrigation-factor` und, nur fuer Admins,
+   `GET /api/weather/reference-evapotranspiration` (beide #115). IDs
+   muessen positive Dezimalzahlen ohne fuehrende Null sein, kodierte Schraegstriche werden abgelehnt. Sonst `403`.
 2. Eine Sitzung besteht, sonst `401` (keine Umleitung zur Anmeldung, die GUI
    laedt dann die Seite neu). Ist Keycloak nicht erreichbar: `503`.
 3. Die Rolle passt nach 11.10: `irrigation-users` lesen und bedienen
@@ -366,6 +368,10 @@ WebSocket-Verbindungszustand auf allen normalen Viewer-Seiten.
   `GET /api/weather/complete` scheitert. Regenwarnung bei
   `rainAmountForecastMm >= Schwellwert` (Rueckfall `rainAmountNext24h`), mit
   einer Nachkommastelle und dem Prognosehorizont.
+- **Bewaesserungsfaktor (#115, O-58):** Nur bei eingeschaltetem Wetterfaktor
+  steht in der Karte der Wetterregeln der aktuelle Faktor mit Verdunstung,
+  Regen und Referenzwert (`GET /api/weather/irrigation-factor`). Gilt
+  stattdessen der Saisonfaktor, steht dort der Grund.
 - **Prognosefenster:** `forecast.dailyPeriods` (BE-09) als rollierende
   Fenster "Naechste 24 h", "24–48 h", "48–72 h" mit Zeitraum; fehlende Werte
   "Keine Angabe", nie 0 %; Fenster unter 24 Stunden als unvollstaendig. Ohne
@@ -446,6 +452,8 @@ steht dort die Nummer.
   Schritt (z. B. taegliche Pruefung bei Wintersperre oder Regen) heisst
   „Entfallen“. Meldet das Backend nur, dass Schritte fehlgeschlagen sind, und
   haben diese denselben Grund, steht dieser Grund in der Zeile.
+- **Faktor (#115):** Die Details nennen den Faktor der Dauer und ob er aus
+  Wetter oder Saison stammt, bei einem Rueckfall auch den Grund.
 - **Gruende:** Das Backend liefert deutsche Texte. `runs_view.go` uebersetzt
   die bekannten; unbekannte, etwa Netzwerkfehler, erscheinen unveraendert. Ein
   Test prueft, dass die uebersetzten Texte im Backend noch vorkommen.
@@ -514,6 +522,13 @@ O-42.
   in Minuten (1 bis 1080, Standard 15, O-54). Er ist nur der Vergleichswert
   der taeglichen Pruefung im Backend; der Viewer stellt nichts am Geraet ein.
   Abweichungen stehen im Log.
+
+  Im Reiter „Bewaesserung“ stehen unter den saisonalen Faktoren die
+  Einstellungen des Wetterfaktors (#115, O-58): ein/aus, Zeitraum,
+  Referenzwert und Obergrenze, gemeinsam gespeichert. „Referenzwert
+  vorschlagen“ traegt den Vorschlag fuer den gespeicherten Standort nur in
+  das Feld ein. Darunter steht der aktuelle Wert mit den gespeicherten
+  Einstellungen, auch bei ausgeschaltetem Wetterfaktor.
 
   Ebenfalls im Reiter „Anlage“ steht die Auswahl der Benachrichtigungen
   (#116, O-57): Ventilfehler, Wetterausfall, unterbrochener Lauf und

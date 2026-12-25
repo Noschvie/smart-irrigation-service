@@ -194,7 +194,7 @@ func stepReason(st control.StepStatus) string {
 // priority (single-zone mode, 60 seconds between zones). In single-zone
 // mode a valid moisture above the threshold skips a zone; without a valid
 // measurement the zone gets its default duration with a hint (E-06); the
-// duration is adjusted to the season and a factor below 10 % waters no
+// duration is adjusted to the season or the weather and a factor below 10 % waters no
 // zone (BE-06, E-07). The weather check applies if a zone is to be
 // watered. The result is logged and published (Results).
 func (s *Service) DailyCheck(ctx context.Context) DailyCheckResult {
@@ -378,11 +378,11 @@ func (s *Service) dailyCheckZones(ctx context.Context, res *DailyCheckResult, ge
 	if err != nil {
 		return err
 	}
-	factor, err := s.CurrentFactor(ctx)
+	scale, err := s.currentScale(ctx)
 	if err != nil {
 		return err
 	}
-	plan := dailyCheckZonesPlan(zones, factor, s.now(), s.maxAge(), s.moistureEnabled())
+	plan := dailyCheckZonesPlan(zones, scale, s.now(), s.maxAge(), s.moistureEnabled())
 	water := plan.Watered()
 	if len(water) > 0 {
 		if skip, _ := s.weatherSkip(ctx); skip {
@@ -401,7 +401,7 @@ func (s *Service) dailyCheckZones(ctx context.Context, res *DailyCheckResult, ge
 	if len(plan.Steps) > 0 {
 		t := control.Trigger{Type: "daily_check", Source: "automatic_zones"}
 		id, err := s.Runner.StartRun(control.RunSpec{RunID: res.RunID, Kind: control.KindDailyCheck, Steps: plan.Steps,
-			Pause: DailyCheckPause, Start: t, Stop: t, Generation: gen})
+			Pause: DailyCheckPause, Start: t, Stop: t, Generation: gen, Factor: &scale.Factor})
 		if errors.Is(err, control.ErrAborted) {
 			for _, r := range plan.Results {
 				reason := r.Skip
@@ -416,7 +416,7 @@ func (s *Service) dailyCheckZones(ctx context.Context, res *DailyCheckResult, ge
 			return err
 		}
 		res.RunID = id
-		s.logger().Info("daily check run started", "run", id, "zones", len(plan.Steps), "factor", Percent(factor)+"%")
+		s.logger().Info("daily check run started", "run", id, "zones", len(plan.Steps), "factor", Percent(scale.Value)+"%", "factor_source", scale.Source)
 		if st, err = s.Runner.Wait(ctx, id); err != nil {
 			return err
 		}
@@ -480,6 +480,7 @@ func (s *Service) MoistureRun(ctx context.Context) (Plan, string, error) {
 	if err != nil {
 		return Plan{}, "", err
 	}
+	scale := Seasonal(factor)
 	plan := MoistureAutomation(zones, factor, s.now(), s.maxAge())
 	for _, r := range plan.Results {
 		if r.Skip != "" {
@@ -508,7 +509,7 @@ func (s *Service) MoistureRun(ctx context.Context) (Plan, string, error) {
 	}
 	t := control.Trigger{Type: "auto_water", Source: "moisture_based"}
 	id, err := s.Runner.StartRun(control.RunSpec{Kind: control.KindMoisture, Steps: plan.Steps,
-		Pause: SequencePause, Start: t, Stop: t, Generation: gen})
+		Pause: SequencePause, Start: t, Stop: t, Generation: gen, Factor: &scale.Factor})
 	if err != nil {
 		return plan, "", err
 	}

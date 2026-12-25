@@ -33,6 +33,8 @@ type Data struct {
 	Location       string   `json:"location"`
 	Timestamp      string   `json:"timestamp"`
 	Provider       string   `json:"provider"`
+	// water is the basis of Service.Balance; nil without evapotranspiration.
+	water *waterSeries
 }
 
 // Current weather.

@@ -49,7 +49,7 @@ func TestAdjust(t *testing.T) {
 }
 
 func TestSequenceSteps(t *testing.T) {
-	steps := SequenceSteps([]store.SequenceStep{{ZoneID: 3, Duration: 10}, {ZoneID: 1, Duration: 2}, {ZoneID: 2, Duration: 20}}, 0.5)
+	steps := SequenceSteps([]store.SequenceStep{{ZoneID: 3, Duration: 10}, {ZoneID: 1, Duration: 2}, {ZoneID: 2, Duration: 20}}, Seasonal(0.5))
 	want := []control.Step{
 		{ZoneID: 3, Duration: 5 * time.Minute},
 		{ZoneID: 1, Skip: "Dauer zu kurz (1 Min < 2 Min)"},
@@ -141,7 +141,7 @@ func TestDailyCheckZones(t *testing.T) {
 	}
 	zones[2].DefaultDuration = nil // default 10
 
-	p := DailyCheckZones(zones, 1, now, DefaultMoistureMaxAge)
+	p := DailyCheckZones(zones, Seasonal(1), now, DefaultMoistureMaxAge)
 	if len(p.Steps) != 3 || p.Steps[0].ZoneID != 2 || p.Steps[1].ZoneID != 3 || p.Steps[2].ZoneID != 4 {
 		t.Fatalf("steps %+v, want zones 2, 3, 4 in order", p.Steps)
 	}
@@ -159,7 +159,7 @@ func TestDailyCheckZones(t *testing.T) {
 	}
 
 	// BE-06: factor 0 % starts no zone and gives the reason.
-	p = DailyCheckZones(zones, 0, now, DefaultMoistureMaxAge)
+	p = DailyCheckZones(zones, Seasonal(0), now, DefaultMoistureMaxAge)
 	if len(p.Steps) != 0 {
 		t.Fatalf("factor 0: steps %+v", p.Steps)
 	}
@@ -169,10 +169,10 @@ func TestDailyCheckZones(t *testing.T) {
 		}
 	}
 	// 15 %: 10 min -> 2 min (1.5 rounded); 5 %: skipped.
-	if p = DailyCheckZones(zones[1:2], 0.15, now, DefaultMoistureMaxAge); len(p.Steps) != 1 || p.Steps[0].Duration != 2*time.Minute {
+	if p = DailyCheckZones(zones[1:2], Seasonal(0.15), now, DefaultMoistureMaxAge); len(p.Steps) != 1 || p.Steps[0].Duration != 2*time.Minute {
 		t.Errorf("factor 0.15: %+v", p)
 	}
-	if p = DailyCheckZones(zones[1:2], 0.05, now, DefaultMoistureMaxAge); len(p.Steps) != 0 {
+	if p = DailyCheckZones(zones[1:2], Seasonal(0.05), now, DefaultMoistureMaxAge); len(p.Steps) != 0 {
 		t.Errorf("factor 0.05: %+v", p)
 	}
 }
@@ -182,7 +182,7 @@ func TestDailyCheckWithoutMoisture(t *testing.T) {
 		zone(1, ptr[int64](80), true, ptr[int64](30), ptr[int64](60)),
 		zone(2, ptr[int64](0), false, ptr[int64](30), ptr[int64](60)),
 	}
-	p := dailyCheckZonesPlan(zones, 0.5, now, DefaultMoistureMaxAge, false)
+	p := dailyCheckZonesPlan(zones, Seasonal(0.5), now, DefaultMoistureMaxAge, false)
 	if len(p.Steps) != 2 {
 		t.Fatalf("steps: %+v", p.Steps)
 	}
@@ -191,7 +191,7 @@ func TestDailyCheckWithoutMoisture(t *testing.T) {
 			t.Errorf("result: %+v", result)
 		}
 	}
-	if p = dailyCheckZonesPlan(zones, 0, now, DefaultMoistureMaxAge, false); len(p.Steps) != 0 {
+	if p = dailyCheckZonesPlan(zones, Seasonal(0), now, DefaultMoistureMaxAge, false); len(p.Steps) != 0 {
 		t.Errorf("seasonal lock ignored: %+v", p)
 	}
 	s := &Service{MoistureEnabled: func() bool { return false }}

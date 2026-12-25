@@ -101,7 +101,8 @@ func (p *pulseCheck) run(ctx context.Context) bool {
 
 // longestRuns returns the longest run of every zone that is configured:
 // default duration, sequence steps and the moisture automation. The
-// seasonal factor only shortens them.
+// seasonal factor only shortens them, and the weather factor extends them at
+// most to irrigation.PulseTimeReserve below the expected PulseTime (#115).
 func (p *pulseCheck) longestRuns(ctx context.Context, zones []store.ZoneTarget) (map[int64]time.Duration, error) {
 	minutes, err := p.db.LongestSequenceSteps(ctx)
 	if err != nil {

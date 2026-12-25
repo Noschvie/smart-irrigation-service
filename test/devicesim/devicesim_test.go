@@ -76,7 +76,7 @@ func TestOpenMeteoShape(t *testing.T) {
 	if len(times) != 6*24 {
 		t.Fatalf("%d hourly entries, want %d", len(times), 6*24)
 	}
-	for _, f := range []string{"precipitation", "precipitation_probability", "temperature_2m"} {
+	for _, f := range []string{"precipitation", "precipitation_probability", "temperature_2m", "et0_fao_evapotranspiration"} {
 		if n := len(hourly[f].([]float64)); n != len(times) {
 			t.Errorf("hourly.%s has %d entries, want %d", f, n, len(times))
 		}
@@ -94,6 +94,14 @@ func TestOpenMeteoShape(t *testing.T) {
 	}
 	if c := body["current"].(map[string]any); c["weather_code"] != 61 {
 		t.Errorf("weather_code %v, want 61 (rain)", c["weather_code"])
+	}
+}
+
+func TestOpenMeteoArchiveShape(t *testing.T) {
+	r := httptest.NewRequest("GET", "https://archive-api.open-meteo.com/v1/archive?start_date=2022-06-01&end_date=2022-08-31", nil)
+	daily := openMeteoArchive(r)["daily"].(map[string]any)
+	if n, m := len(daily["time"].([]string)), len(daily["et0_fao_evapotranspiration"].([]float64)); n != 92 || m != 92 {
+		t.Errorf("%d days, %d values, want 92", n, m)
 	}
 }
 

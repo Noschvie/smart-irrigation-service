@@ -229,6 +229,10 @@ templ dashboardWeather(v WeatherView) {
 				<h3>{ i18n.Text(ctx, "dashboard.weather_rules") }</h3>
 				<p>{ v.ruleText(ctx) }</p>
 				<p class="field-hint">{ i18n.Text(ctx, "dashboard.weather_rules_only") }</p>
+				if v.Factor.Enabled {
+					<h3>{ i18n.Text(ctx, "dashboard.factor", v.value(ctx, v.Factor.Percentage, " %")) }</h3>
+					<p>{ v.factorText(ctx) }</p>
+				}
 			</div>
 		</div>
 		<details class="forecast-summary">

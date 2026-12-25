@@ -14,7 +14,10 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strings"
 	"time"
+
+	"github.com/Noschvie/smart-irrigation-service/internal/appconfig"
 )
 
 // Settings are the weather settings of one fetch.
@@ -77,6 +80,7 @@ type omResponse struct {
 		WindSpeed                []*float64 `json:"wind_speed_10m"`
 		Precipitation            []*float64 `json:"precipitation"`
 		PrecipitationProbability []*float64 `json:"precipitation_probability"`
+		ET0                      []*float64 `json:"et0_fao_evapotranspiration"`
 	} `json:"hourly"`
 	Daily struct {
 		Time          []string   `json:"time"`
@@ -162,9 +166,10 @@ func (s *Service) fetchOpenMeteo(ctx context.Context, st Settings) (*Data, error
 	q.Set("latitude", jsNumber(st.Latitude))
 	q.Set("longitude", jsNumber(st.Longitude))
 	q.Set("current", "weather_code,temperature_2m,relative_humidity_2m,wind_speed_10m")
-	q.Set("hourly", "weather_code,temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation,precipitation_probability")
+	q.Set("hourly", "weather_code,temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation,precipitation_probability,et0_fao_evapotranspiration")
 	q.Set("daily", "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max,precipitation_probability_max")
-	q.Set("past_days", "2")
+	// The water balance looks back up to seven times 24 hours (#115).
+	q.Set("past_days", fmt.Sprint(appconfig.MaxEvapotranspirationDays))
 	// One day more than the four rolling windows need, so that the fourth
 	// window has 24 hours at any time of day (BE-09). dailyForecast keeps
 	// the former number of days.
@@ -203,6 +208,14 @@ func (s *Service) fetchOpenMeteo(ctx context.Context, st Settings) (*Data, error
 	}
 	precip := r.Hourly.Precipitation
 	next24 := sum(window(precip, start, start+24))
+	// The history covers the two calendar days before today.
+	midnight := max(0, slices.IndexFunc(r.Hourly.Time, func(v string) bool {
+		return strings.HasPrefix(v, now.In(loc).Format("2006-01-02"))
+	}))
+	var water *waterSeries
+	if r.Hourly.ET0 != nil {
+		water = &waterSeries{start: first.Add(-time.Duration(start) * time.Hour), et0: r.Hourly.ET0, rain: precip}
+	}
 
 	code := int(num(r.Current.WeatherCode))
 	info := wmo(code)
@@ -257,11 +270,10 @@ func (s *Service) fetchOpenMeteo(ctx context.Context, st Settings) (*Data, error
 			Daily:                []float64{roundJS(rainDays[0]), roundJS(rainDays[1]), roundJS(rainDays[2]), roundJS(rainDays[3])},
 			DailyPeriods:         periods,
 		},
-		// As the Node backend: hours 24..47 and 0..47 of the answer, i.e.
-		// yesterday and the two past days (past_days=2).
+		// As the Node backend: yesterday and the two past days.
 		History: &History{
-			RainLast24h: round1(sum(window(precip, 24, 48))),
-			RainLast48h: round1(sum(window(precip, 0, 48))),
+			RainLast24h: round1(sum(window(precip, midnight-24, midnight))),
+			RainLast48h: round1(sum(window(precip, midnight-48, midnight))),
 		},
 		ForecastHourly: &Hourly{
 			Time:                     window(r.Hourly.Time, start, start+24),
@@ -276,6 +288,7 @@ func (s *Service) fetchOpenMeteo(ctx context.Context, st Settings) (*Data, error
 		Location:      s.locationName(ctx, st.Latitude, st.Longitude),
 		Timestamp:     isoTime(now),
 		Provider:      OpenMeteo,
+		water:         water,
 	}, nil
 }
 
