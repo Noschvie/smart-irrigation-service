@@ -36,6 +36,9 @@ backend) used [Semantic Versioning](https://semver.org/).
   im Log.
 
 ### Changed
+- Viewer: Unter „Einstellungen“, Reiter „Anlage“, stehen die Kacheln fuer
+  Loxone-Verbindung und Tasmota-`PulseTime` nebeneinander; auf schmalen
+  Bildschirmen (Telefon) weiterhin untereinander.
 - Viewer: Das Dashboard kommt fertig befuellt vom Server (#110, O-52). Zonen
   und Wetter stehen beim Klick auf „Dashboard“ und beim Wechsel von anderen
   Seiten sofort da, ohne „Wird geladen“ und ohne Layoutsprung.
