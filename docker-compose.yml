@@ -17,6 +17,10 @@
 # backend: profile "viewer" (web GUI plan step 10, docs/VIEWER.md "Betrieb").
 # Settings in a .env next to this file, template: .env.example.
 #   docker compose --profile viewer up -d
+# Notifications (#116): profile "apprise" adds an Apprise API server that
+# sends mail and other messages for the backend (docs/BACKEND.md,
+# "Benachrichtigung ueber Apprise"). Both profiles together:
+#   docker compose --profile viewer --profile apprise up -d
 # The viewer reaches REST and WebSocket of the backend inside the network
 # irrigation-network; the browser uses only the viewer (same origin). With
 # the viewer, set IRRIGATION_WS_HOST_ADDR=127.0.0.1 so that the backend
@@ -47,6 +51,8 @@ services:
       - IRRIGATION_MQTT_USERNAME=${IRRIGATION_MQTT_USERNAME:-}
       - IRRIGATION_MQTT_PASSWORD=${IRRIGATION_MQTT_PASSWORD:-}
       - IRRIGATION_MQTT_BASE_TOPIC=${IRRIGATION_MQTT_BASE_TOPIC:-irrigation}
+      # Empty: no notifications. With the profile "apprise": http://apprise:8000
+      - IRRIGATION_APPRISE_URL=${IRRIGATION_APPRISE_URL:-}
     ports:
       # HTTP: REST API without login. Bind to the LAN
       # address of the host (IRRIGATION_LAN_ADDR); the default 0.0.0.0
@@ -99,6 +105,32 @@ services:
     # Health check built into the image (viewer healthcheck). The viewer
     # does not start without complete Keycloak configuration.
     # Logs: JSON on stdout, syslog driver as for the backend (plan 3.1).
+
+  # Notifications; only with "--profile apprise". No port on the host: the
+  # Apprise API has no login. The recipients come only from
+  # APPRISE_STATELESS_URLS; the stored configurations and the web page of
+  # Apprise are switched off.
+  apprise:
+    container_name: smart-irrigation-apprise
+    image: caronc/apprise:${APPRISE_IMAGE_TAG:-2.4.0}
+    user: "${USER_ID:-1000}:${GROUP_ID:-1000}"
+    profiles: [apprise]
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      - TZ=Europe/Vienna
+      - APPRISE_STATELESS_URLS=${APPRISE_STATELESS_URLS:-}
+      - APPRISE_STATEFUL_MODE=disabled
+      - APPRISE_API_ONLY=yes
+      - APPRISE_WORKER_COUNT=1
+      - IPV4_ONLY=yes
+    networks:
+      - irrigation-network
 
 networks:
   irrigation-network:

@@ -320,3 +320,9 @@ test("the expected PulseTime is a whole number of minutes", () => {
 		assert.deepEqual(model.pulseTimePayload(value), { error: "pulseTime" }, value);
 	}
 });
+
+test("the notification events are sent as booleans", () => {
+	assert.deepEqual(model.notificationsPayload({ valveFailure: true, dailyCheck: false, other: true }), {
+		body: { notifications: { valveFailure: true, weatherOutage: false, runInterrupted: false, dailyCheck: false } },
+	});
+});

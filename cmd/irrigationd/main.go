@@ -34,12 +34,14 @@ import (
 	"github.com/Noschvie/smart-irrigation-service/internal/actuator"
 	"github.com/Noschvie/smart-irrigation-service/internal/api"
 	"github.com/Noschvie/smart-irrigation-service/internal/appconfig"
+	"github.com/Noschvie/smart-irrigation-service/internal/clock"
 	"github.com/Noschvie/smart-irrigation-service/internal/config"
 	"github.com/Noschvie/smart-irrigation-service/internal/control"
 	"github.com/Noschvie/smart-irrigation-service/internal/irrigation"
 	"github.com/Noschvie/smart-irrigation-service/internal/logbuf"
 	"github.com/Noschvie/smart-irrigation-service/internal/logsplit"
 	"github.com/Noschvie/smart-irrigation-service/internal/mqtt"
+	"github.com/Noschvie/smart-irrigation-service/internal/notify"
 	"github.com/Noschvie/smart-irrigation-service/internal/scheduler"
 	"github.com/Noschvie/smart-irrigation-service/internal/store"
 	"github.com/Noschvie/smart-irrigation-service/internal/weather"
@@ -139,6 +141,16 @@ func serve(ctx context.Context, getenv func(string) string, stdout, stderr io.Wr
 		logger.Info("application configuration loaded from database")
 	}
 
+	// Notifications through Apprise (#116); off without an address.
+	notifier := notify.New(notify.Options{URL: cfg.AppriseURL, Logger: logger.With("component", "notify")})
+	if notifier.Configured() {
+		logger.Info("notifications through Apprise enabled")
+	} else {
+		logger.Info("notifications off", "reason", config.EnvAppriseURL+" not set")
+	}
+	msgs := &notifications{n: notifier, events: func() appconfig.Notifications { return appCfg.Get().Notifications },
+		db: db, loc: cfg.Timezone, now: time.Now, log: logger.With("component", "notify")}
+
 	// Valves are switched only by the run control (plan 5.4). Tasmota
 	// feedback reaches the waiting command first, then the valve state.
 	feedback := actuator.NewFeedbackHub()
@@ -193,7 +205,12 @@ func serve(ctx context.Context, getenv func(string) string, stdout, stderr io.Wr
 		Logger: logger.With("component", "control"),
 		Status: statusFanout{mq: mq, hub: hub, pulse: pulse},
 		// Failed valve commands reach the WebSocket clients (BE-02).
-		OnFailure: func(f control.Failure) { hub.Broadcast(zoneErrorEvent(f)) },
+		OnFailure: func(f control.Failure) {
+			hub.Broadcast(zoneErrorEvent(f))
+			msgs.valve(f)
+		},
+		OnUnconfirmed: msgs.valve,
+		OnInterrupted: msgs.interrupted,
 	})
 	in = &inbound{db: db, ctl: ctl, feedback: feedback, pulseTimes: pulseTimes, hub: hub, base: mq.BaseTopic, now: time.Now,
 		log: logger.With("component", "mqtt"), moistureEnabled: moistureEnabled}
@@ -214,7 +231,7 @@ func serve(ctx context.Context, getenv func(string) string, stdout, stderr io.Wr
 	wx.Location = cfg.Timezone
 	wx.Logger = logger.With("component", "weather")
 	irr := &irrigation.Service{Store: db, Runner: ctl, Location: cfg.Timezone, Logger: logger.With("component", "automation"),
-		Weather: wx, Results: mq, MoistureEnabled: moistureEnabled,
+		Weather: wx, Results: resultFanout{mq, msgs}, MoistureEnabled: moistureEnabled,
 		WeatherFactor: func() (appconfig.Evapotranspiration, weather.Balance) {
 			et := appCfg.Get().Evapotranspiration
 			return et, wx.Balance(et)
@@ -223,6 +240,7 @@ func serve(ctx context.Context, getenv func(string) string, stdout, stderr io.Wr
 	sched := scheduler.New(nil, logger.With("component", "scheduler"))
 	auto := &automations{sched: sched, db: db, irr: irr, wx: wx, pulse: pulse, loc: cfg.Timezone, log: logger.With("component", "scheduler")}
 	auto.start(ctx)
+	go msgs.watchWeather(ctx, clock.Real{}, wx.Status)
 	pauseDone := make(chan struct{})
 	pauseCtx, stopPause := context.WithCancel(ctx)
 	go func() {
@@ -241,6 +259,7 @@ func serve(ctx context.Context, getenv func(string) string, stdout, stderr io.Wr
 		Control:            ctl,
 		Irrigation:         irr,
 		Weather:            wx,
+		Notifier:           notifier,
 		OnSchedulesChanged: func() { auto.reload(context.Background()) },
 		OnMoistureChanged: func() {
 			auto.reload(context.Background())
@@ -270,6 +289,7 @@ func serve(ctx context.Context, getenv func(string) string, stdout, stderr io.Wr
 		logger.Error("WebSocket server", "addr", wsSrv.Addr, "error", err)
 		_ = sched.Close(ctx)
 		_ = ctl.Close(ctx)
+		notifier.Close(ctx)
 		mq.Close(ctx)
 		return 1
 	}
@@ -303,6 +323,7 @@ func serve(ctx context.Context, getenv func(string) string, stdout, stderr io.Wr
 		logger.Error("valves not switched off on shutdown", "error", err)
 		code = 1
 	}
+	notifier.Close(closeCtx)
 	hub.Close()
 	_ = wsSrv.Shutdown(closeCtx)
 	mq.Close(closeCtx)

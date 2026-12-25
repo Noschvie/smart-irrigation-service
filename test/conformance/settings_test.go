@@ -91,6 +91,28 @@ func TestTasmotaPulseTimeOption(t *testing.T) {
 	save(0).Expect(t, 400).Object(t).Failure(t)
 }
 
+// TestNotificationOptions covers the notification events (#116). The test
+// environment has no Apprise server.
+func TestNotificationOptions(t *testing.T) {
+	e := setup(t)
+	config := e.Call(t, "GET /settings/config", nil).Expect(t, 200).Object(t)
+	if e.Deviates(t, "NOTIFICATIONS") {
+		config.Lacks(t, "notifications")
+		return
+	}
+	original := config.Obj(t, "notifications").Raw()["dailyCheck"]
+	save := func(events any) *Response {
+		return e.Call(t, "POST /settings/config", map[string]any{"notifications": events})
+	}
+	t.Cleanup(func() { save(map[string]any{"dailyCheck": original}).Expect(t, 200) })
+	save(map[string]any{"dailyCheck": true}).Expect(t, 200).Object(t).Success(t)
+	n := e.Call(t, "GET /settings/config", nil).Expect(t, 200).Object(t).Obj(t, "notifications")
+	n.Equal(t, "configured", false)
+	n.Equal(t, "dailyCheck", true)
+	save(map[string]any{"dailyCheck": "yes"}).Expect(t, 400).Object(t).Failure(t)
+	e.Call(t, "POST /notifications/test", nil).Expect(t, 400).Object(t).Failure(t)
+}
+
 func TestSettingsConfigSave(t *testing.T) {
 	e := setup(t)
 	id, _ := e.loxoneZone(t)

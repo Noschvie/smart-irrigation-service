@@ -119,6 +119,14 @@ func (e Evapotranspiration) Validate() error {
 	return nil
 }
 
+// Notifications selects the events that are sent through Apprise (#116).
+type Notifications struct {
+	ValveFailure   bool `json:"valveFailure"`
+	WeatherOutage  bool `json:"weatherOutage"`
+	RunInterrupted bool `json:"runInterrupted"`
+	DailyCheck     bool `json:"dailyCheck"`
+}
+
 // Config is the application and runtime configuration.
 type Config struct {
 	Initialized     bool
@@ -126,6 +134,7 @@ type Config struct {
 	// PulseTimeMinutes is the PulseTime the Tasmota relays should be set to.
 	PulseTimeMinutes   int
 	Evapotranspiration Evapotranspiration
+	Notifications      Notifications
 	Loxone             Loxone
 	Weather            Weather
 	MQTT               MQTT
@@ -139,6 +148,7 @@ func Default() Config {
 	return Config{
 		MoistureEnabled:  true,
 		PulseTimeMinutes: DefaultPulseTimeMinutes,
+		Notifications:    Notifications{ValveFailure: true, WeatherOutage: true, RunInterrupted: true},
 		Evapotranspiration: Evapotranspiration{Days: DefaultEvapotranspirationDays,
 			ReferenceMm: DefaultReferenceMm, MaxPercent: DefaultMaxPercent},
 		Weather: NormalizeWeather(nil),

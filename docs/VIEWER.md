@@ -530,6 +530,12 @@ O-42.
   das Feld ein. Darunter steht der aktuelle Wert mit den gespeicherten
   Einstellungen, auch bei ausgeschaltetem Wetterfaktor.
 
+  Ebenfalls im Reiter „Anlage“ steht die Auswahl der Benachrichtigungen
+  (#116, O-57): Ventilfehler, Wetterausfall, unterbrochener Lauf und
+  Daily-Check. „Testnachricht senden“ ist nur aktiv, wenn im Backend
+  `IRRIGATION_APPRISE_URL` gesetzt ist. Die Empfaenger zeigt und aendert der
+  Viewer nicht; sie stehen nur in Apprise.
+
 Alle Schreibaufrufe laufen mit CSRF-Token ueber die Positivliste des Viewers
 (Admin-Pfade serverseitig gesperrt fuer `irrigation-users`); Fehler des
 Backends werden angezeigt, nichts wird automatisch wiederholt. Bestaetigungen

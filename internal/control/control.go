@@ -150,6 +150,9 @@ type RunStatus struct {
 	Factor     *Factor `json:",omitempty"`
 	Reason     string
 	Result     json.RawMessage `json:",omitempty"` // daily-check report, separate from execution/device state
+	// ReportInterruption marks a run ended by a shutdown until the next
+	// start has reported it (Options.OnInterrupted).
+	ReportInterruption bool `json:",omitempty"`
 }
 
 // Errors of the controller.
@@ -165,6 +168,8 @@ var (
 	ErrStopInProgress = errors.New("Globalstopp läuft, Start nicht möglich")
 	// ErrUnconfirmedOff: the device did not confirm switching off.
 	ErrUnconfirmedOff = errors.New("Abschalten vom Gerät nicht bestätigt")
+	// ErrUnconfirmedOn: the device did not confirm switching on.
+	ErrUnconfirmedOn = errors.New("Einschalten vom Gerät nicht bestätigt")
 )
 
 // SwitchError is a failed valve command.
@@ -239,6 +244,14 @@ type Options struct {
 	// an unconfirmed switch-off at the end of a step. It is called while
 	// valve commands are serialised and must not block.
 	OnFailure func(Failure)
+	// OnUnconfirmed, if set, is called for a command that was delivered but
+	// not confirmed by the device and is no Failure: a start, a zone stop or
+	// a global stop. Err is ErrUnconfirmedOn or ErrUnconfirmedOff. It must
+	// not block either.
+	OnUnconfirmed func(Failure)
+	// OnInterrupted, if set, is called by Recover for every run that the end
+	// of the backend interrupted, once per run (#116).
+	OnInterrupted func(RunStatus)
 	// SwitchTimeout limits one valve command (default 15s).
 	SwitchTimeout time.Duration
 	// KeepFinished bounds the in-memory Wait cache (default 500).
@@ -345,13 +358,24 @@ func (c *Controller) Recover(ctx context.Context) error {
 		return err
 	}
 	running := map[int64]bool{}
+	var interrupted []RunStatus
 	for _, record := range records {
-		if record.FinishedAt != nil {
-			continue
-		}
 		var st RunStatus
 		if err := json.Unmarshal(record.Snapshot, &st); err != nil {
+			if record.FinishedAt != nil {
+				continue
+			}
 			return fmt.Errorf("recover run %s: %w", record.ID, err)
+		}
+		if record.FinishedAt != nil {
+			if st.ReportInterruption {
+				st.ReportInterruption = false
+				if err := c.saveStatus(st); err != nil {
+					return err
+				}
+				interrupted = append(interrupted, st)
+			}
+			continue
 		}
 		st.State, st.FinishedAt, st.Reason = RunInterrupted, c.clk.Now(), "Backend-Neustart; nicht fortgesetzt"
 		for i := range st.Steps {
@@ -364,6 +388,12 @@ func (c *Controller) Recover(ctx context.Context) error {
 		}
 		if err := c.saveStatus(st); err != nil {
 			return err
+		}
+		interrupted = append(interrupted, st)
+	}
+	if c.o.OnInterrupted != nil {
+		for _, st := range interrupted {
+			c.o.OnInterrupted(st)
 		}
 	}
 	zs, err := c.o.Store.ActiveZoneTargets(ctx)
@@ -631,6 +661,7 @@ func (c *Controller) finish(r *run) {
 	if r.interrupted {
 		r.status.State = RunInterrupted
 		r.status.Reason = "Backend-Shutdown; nicht fortgesetzt"
+		r.status.ReportInterruption = true
 		for i := range r.status.Steps {
 			if r.status.Steps[i].State == StepAborted {
 				r.status.Steps[i].State = StepInterrupted
@@ -860,6 +891,9 @@ func (c *Controller) switchOn(r *run, i int) (actuator.Result, <-chan struct{}, 
 	c.log.Info("zone on", "zone", z.ID, "name", z.Name, "method", z.Method, "run", r.status.ID,
 		"kind", r.spec.Kind, "minutes", minutes, "feedback", res.Feedback.String())
 	c.setStep(r, i, StepRunning, res.Feedback.String(), nil)
+	if res.Feedback == actuator.Unconfirmed {
+		c.unconfirmed(c.runFailure(r, z, PhaseStart, r.spec.Start, ErrUnconfirmedOn))
+	}
 
 	// Stopped while switching on: do not leave the valve open.
 	if r.ctx.Err() != nil {
@@ -894,6 +928,15 @@ func (c *Controller) fail(f Failure) {
 	}
 	f.At = c.clk.Now()
 	c.o.OnFailure(f)
+}
+
+// unconfirmed reports f to Options.OnUnconfirmed.
+func (c *Controller) unconfirmed(f Failure) {
+	if c.o.OnUnconfirmed == nil {
+		return
+	}
+	f.At = c.clk.Now()
+	c.o.OnUnconfirmed(f)
 }
 
 // runFailure is a failure of a command of run r.
@@ -1019,6 +1062,8 @@ func (c *Controller) StopZone(ctx context.Context, zoneID int64, t Trigger) (act
 		res, err := c.switchOffLocked(z, t)
 		if err != nil {
 			c.fail(Failure{ZoneID: z.ID, ZoneName: z.Name, Phase: PhaseStop, Trigger: t, Err: err})
+		} else if res.Feedback == actuator.Unconfirmed {
+			c.unconfirmed(Failure{ZoneID: z.ID, ZoneName: z.Name, Phase: PhaseStop, Trigger: t, Err: ErrUnconfirmedOff})
 		}
 		return res, err
 	}()
@@ -1155,6 +1200,7 @@ func (c *Controller) StopAll(ctx context.Context, t Trigger) (StopAllResult, err
 			res.ZonesStopped++
 			if r.Feedback == actuator.Unconfirmed {
 				res.Unconfirmed = append(res.Unconfirmed, id)
+				c.unconfirmed(Failure{ZoneID: id, ZoneName: targets[id].Name, Phase: PhaseStop, Trigger: t, Err: ErrUnconfirmedOff})
 			}
 		}
 		c.log.Info("stop all", "zones_stopped", res.ZonesStopped, "runs_stopped", res.RunsStopped,

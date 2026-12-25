@@ -279,3 +279,39 @@ func TestValveStatesAfterRestart(t *testing.T) {
 		t.Fatalf("valve states %v, want B on (A switched off by the interlock)", got)
 	}
 }
+
+// An unconfirmed command that is no failure for the caller is reported apart
+// (#116).
+func TestUnconfirmedReported(t *testing.T) {
+	e := newEnv(t, 1)
+	a := e.zones[0]
+	var mu sync.Mutex
+	var got []Failure
+	rec := &recorder{}
+	c := New(Options{Store: e.db, Actuators: e.act, Clock: e.clk, OnFailure: rec.fail, OnUnconfirmed: func(f Failure) {
+		mu.Lock()
+		defer mu.Unlock()
+		got = append(got, f)
+	}})
+	t.Cleanup(func() { _ = c.Close(context.Background()) })
+	e.act.SetFeedback(actuatortest.Key{Zone: a, On: true}, actuator.Unconfirmed)
+	e.act.SetFeedback(actuatortest.Key{Zone: a, On: false}, actuator.Unconfirmed)
+	if _, err := c.StartZone(a, time.Minute, manual); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.StopZone(context.Background(), a, manual); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.StopAll(context.Background(), manual); err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(got) != 3 || got[0].Phase != PhaseStart || !errors.Is(got[0].Err, ErrUnconfirmedOn) || got[0].RunID == "" ||
+		got[1].Phase != PhaseStop || !errors.Is(got[1].Err, ErrUnconfirmedOff) || got[2].Phase != PhaseStop {
+		t.Fatalf("unconfirmed %+v", got)
+	}
+	if fs, _, _ := rec.snapshot(); len(fs) != 0 {
+		t.Fatalf("failures %+v", fs)
+	}
+}

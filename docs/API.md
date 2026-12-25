@@ -41,6 +41,16 @@ factor for sequences, schedules and the daily check; months below 10 % stay
 locked and the seasonal factor remains the fallback (see `BACKEND.md`,
 "Wetterfaktor"). Runs report the factor used as `factor`.
 
+### Notifications (Apprise)
+
+`GET /settings/config` returns `notifications` with the selected events
+(`valveFailure`, `weatherOutage`, `runInterrupted`, default `true`, and
+`dailyCheck`, default `false`) and `configured`, which tells whether
+`IRRIGATION_APPRISE_URL` is set. `POST /settings/config` accepts any of the
+four events, e.g. `{"notifications":{"dailyCheck":true}}`.
+`POST /notifications/test` sends a test message (see `BACKEND.md`,
+"Benachrichtigung ueber Apprise").
+
 ### Zone Management
 - `POST /zones/:id/start` - Start zone
 - `POST /zones/:id/stop` - Stop zone

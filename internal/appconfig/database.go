@@ -29,6 +29,10 @@ var settingKeys = []string{
 	"app.evapotranspiration.days",
 	"app.evapotranspiration.reference_mm",
 	"app.evapotranspiration.max_percent",
+	"app.notifications.valve_failure",
+	"app.notifications.weather_outage",
+	"app.notifications.run_interrupted",
+	"app.notifications.daily_check",
 	"app.weather.provider",
 	"app.weather.api_key",
 	"app.weather.latitude",
@@ -57,6 +61,10 @@ func (c Config) Settings() map[string]string {
 		"app.weather.forecast_days":           strconv.FormatFloat(c.Weather.Rain.ForecastDays, 'g', -1, 64),
 		"app.weather.minimum_celsius":         strconv.FormatFloat(c.Weather.Temperature.MinimumCelsius, 'g', -1, 64),
 		settingsVersionKey:                    settingsVersion,
+		"app.notifications.valve_failure":     strconv.FormatBool(c.Notifications.ValveFailure),
+		"app.notifications.weather_outage":    strconv.FormatBool(c.Notifications.WeatherOutage),
+		"app.notifications.run_interrupted":   strconv.FormatBool(c.Notifications.RunInterrupted),
+		"app.notifications.daily_check":       strconv.FormatBool(c.Notifications.DailyCheck),
 	}
 }
 
@@ -73,7 +81,7 @@ func FromSettings(values map[string]string) (Config, error) {
 	for _, key := range settingKeys {
 		// Added later; older databases and backups lack them.
 		if key == "app.moisture.enabled" || key == "app.tasmota.pulse_time_minutes" ||
-			strings.HasPrefix(key, "app.evapotranspiration.") {
+			strings.HasPrefix(key, "app.evapotranspiration.") || strings.HasPrefix(key, "app.notifications.") {
 			continue
 		}
 		if _, ok := values[key]; !ok {
@@ -130,6 +138,18 @@ func FromSettings(values map[string]string) (Config, error) {
 	}
 	if err := et.Validate(); err != nil {
 		return Config{}, fmt.Errorf("app.evapotranspiration: %w", err)
+	}
+	for key, target := range map[string]*bool{
+		"app.notifications.valve_failure":   &cfg.Notifications.ValveFailure,
+		"app.notifications.weather_outage":  &cfg.Notifications.WeatherOutage,
+		"app.notifications.run_interrupted": &cfg.Notifications.RunInterrupted,
+		"app.notifications.daily_check":     &cfg.Notifications.DailyCheck,
+	} {
+		if value, ok := values[key]; ok {
+			if *target, err = strconv.ParseBool(value); err != nil {
+				return Config{}, fmt.Errorf("%s: invalid boolean", key)
+			}
+		}
 	}
 	if provider := values["app.weather.provider"]; provider != "" {
 		cfg.Weather.Provider = provider
