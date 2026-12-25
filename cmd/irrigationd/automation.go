@@ -37,6 +37,7 @@ const (
 	jobWeather        = "weather"
 	jobMoisture       = "moisture"
 	jobDailyCheck     = "daily_check"
+	jobPulseTime      = "tasmota_pulse_time"
 	jobSchedulePrefix = "schedule_"
 )
 
@@ -49,6 +50,7 @@ type automations struct {
 	db    *store.Store
 	irr   *irrigation.Service
 	wx    *weather.Service
+	pulse *pulseCheck // nil: no PulseTime check
 	loc   *time.Location
 	log   *slog.Logger
 }
@@ -57,6 +59,10 @@ type automations struct {
 func (a *automations) start(ctx context.Context) {
 	a.sched.Set(scheduler.Job{Name: jobWeather, Spec: scheduler.Every{Interval: weatherInterval, Location: a.loc},
 		Run: func(ctx context.Context, _ time.Time) { a.wx.Fetch(ctx) }})
+	if a.pulse != nil {
+		a.sched.Set(scheduler.Job{Name: jobPulseTime, Spec: scheduler.Daily{Hour: pulseTimeHour, Location: a.loc},
+			Run: func(ctx context.Context, _ time.Time) { a.pulse.run(ctx) }})
+	}
 	a.reload(ctx)
 }
 
@@ -149,12 +155,16 @@ func scheduleSpec(st store.ScheduleTime, loc *time.Location) (scheduler.Spec, er
 // statusFanout passes the zone status of the run control to MQTT and the
 // WebSocket clients.
 type statusFanout struct {
-	mq  *mqtt.Client
-	hub *ws.Hub
+	mq    *mqtt.Client
+	hub   *ws.Hub
+	pulse *pulseCheck
 }
 
 func (f statusFanout) ZoneStatus(ctx context.Context, z actuator.Zone, on bool, t control.Trigger, minutes int64) {
 	f.mq.ZoneStatus(ctx, z, on, t, minutes)
+	if on {
+		f.pulse.started(z, minutes)
+	}
 	c := map[string]any{"trigger_type": t.Type, "trigger_source": t.Source}
 	if on {
 		c["duration"] = minutes
@@ -202,6 +212,7 @@ type inbound struct {
 	db              *store.Store
 	ctl             *control.Controller
 	feedback        *actuator.FeedbackHub
+	pulseTimes      *actuator.PulseTimes
 	hub             *ws.Hub
 	base            func() string
 	now             func() time.Time
@@ -220,6 +231,10 @@ func (in *inbound) handle(ctx context.Context, m mqtt.Message) {
 				}))
 			}
 		}
+		return
+	}
+	if pt, ok := actuator.ParsePulseTime(m.Topic, m.Payload); ok {
+		in.pulseTimes.Report(pt)
 		return
 	}
 	base := in.base()

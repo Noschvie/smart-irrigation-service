@@ -87,8 +87,18 @@ func (m *mqttSim) onMessage(ctx context.Context, p *paho.Publish) {
 	payload := string(p.Payload)
 	m.st.addMessage(mqttMessage{Time: time.Now().UTC(), Topic: p.Topic, Payload: payload, Retain: p.Retain})
 
-	// Tasmota: cmnd/<device>/POWER<n> with ON, OFF, TOGGLE or "" (query).
 	parts := strings.Split(p.Topic, "/")
+	// Tasmota: cmnd/<device>/PulseTime<n> with "" (query); 15 minutes.
+	if len(parts) == 3 && parts[0] == "cmnd" && strings.HasPrefix(parts[2], "PulseTime") && payload == "" {
+		m.st.mu.Lock()
+		mode := m.st.tasmotaMode[parts[1]]
+		m.st.mu.Unlock()
+		if mode != modeOffline && mode != modeSilent {
+			m.reply(reply{"stat/" + parts[1] + "/RESULT", `{"` + parts[2] + `":{"Set":1000,"Remaining":0}}`})
+		}
+		return
+	}
+	// Tasmota: cmnd/<device>/POWER<n> with ON, OFF, TOGGLE or "" (query).
 	if len(parts) != 3 || parts[0] != "cmnd" || !strings.HasPrefix(strings.ToUpper(parts[2]), "POWER") {
 		return
 	}

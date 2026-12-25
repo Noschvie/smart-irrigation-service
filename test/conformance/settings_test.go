@@ -72,6 +72,25 @@ func TestGlobalMoistureOption(t *testing.T) {
 	e.Call(t, "GET /settings/config", nil).Expect(t, 200).Object(t).Obj(t, "moisture").Equal(t, "enabled", true)
 }
 
+// TestTasmotaPulseTimeOption covers the expected PulseTime of the Tasmota
+// relays (#114).
+func TestTasmotaPulseTimeOption(t *testing.T) {
+	e := setup(t)
+	config := e.Call(t, "GET /settings/config", nil).Expect(t, 200).Object(t)
+	if e.Deviates(t, "TASMOTA-PULSE-TIME") {
+		config.Lacks(t, "tasmota")
+		return
+	}
+	original := config.Obj(t, "tasmota").Raw()["pulseTimeMinutes"]
+	save := func(minutes any) *Response {
+		return e.Call(t, "POST /settings/config", map[string]any{"tasmota": map[string]any{"pulseTimeMinutes": minutes}})
+	}
+	t.Cleanup(func() { save(original).Expect(t, 200) })
+	save(20).Expect(t, 200).Object(t).Success(t)
+	e.Call(t, "GET /settings/config", nil).Expect(t, 200).Object(t).Obj(t, "tasmota").Equal(t, "pulseTimeMinutes", 20)
+	save(0).Expect(t, 400).Object(t).Failure(t)
+}
+
 func TestSettingsConfigSave(t *testing.T) {
 	e := setup(t)
 	id, _ := e.loxoneZone(t)

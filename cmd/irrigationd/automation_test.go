@@ -47,7 +47,7 @@ func TestAutomationsReload(t *testing.T) {
 	sched := scheduler.New(clock.NewFake(time.Date(2026, 6, 10, 12, 0, 0, 0, time.UTC)), nil)
 	t.Cleanup(func() { _ = sched.Close(context.Background()) })
 	a := &automations{sched: sched, db: db, loc: vienna, log: discard(),
-		irr: &irrigation.Service{Store: db}, wx: weather.NewService(nil)}
+		irr: &irrigation.Service{Store: db}, wx: weather.NewService(nil), pulse: &pulseCheck{}}
 
 	m, out := store.MethodLoxone, "VI_1"
 	z, err := db.CreateZone(ctx, store.NewZone{Name: "A", Control: store.ZoneControl{Method: &m, LoxoneOutput: &out}})
@@ -68,7 +68,7 @@ func TestAutomationsReload(t *testing.T) {
 	}
 	a.start(ctx)
 	names := sched.Names("")
-	want := []string{"daily_check", "moisture", "schedule_1", "weather"}
+	want := []string{"daily_check", "moisture", "schedule_1", "tasmota_pulse_time", "weather"}
 	if s1 != 1 || !slices.Equal(names, want) {
 		t.Fatalf("jobs %v, want %v", names, want)
 	}
@@ -87,7 +87,7 @@ func TestAutomationsReload(t *testing.T) {
 	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(time.Millisecond) {
 		next = sched.Next()
 		if !next["daily_check"].IsZero() && !next["schedule_1"].IsZero() &&
-			!next[jobWeather].IsZero() && !next[jobMoisture].IsZero() {
+			!next[jobWeather].IsZero() && !next[jobMoisture].IsZero() && !next[jobPulseTime].IsZero() {
 			break
 		}
 	}
@@ -96,6 +96,10 @@ func TestAutomationsReload(t *testing.T) {
 	}
 	if d := next["schedule_1"].In(vienna); d.Hour() != 5 || d.Minute() != 30 || (d.Weekday() != time.Monday && d.Weekday() != time.Tuesday) {
 		t.Errorf("schedule due %s", d)
+	}
+
+	if d := next[jobPulseTime].In(vienna); d.Hour() != 3 || d.Minute() != 0 {
+		t.Errorf("PulseTime check due %s", d)
 	}
 
 	h := api.NewHandler(api.Options{Logger: discard(), ScheduleLocation: a.loc, DailyCheckLocation: a.loc})
@@ -132,7 +136,7 @@ func TestAutomationsReload(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.reload(ctx)
-	if names := sched.Names(""); !slices.Equal(names, []string{"moisture", "weather"}) {
+	if names := sched.Names(""); !slices.Equal(names, []string{"moisture", "tasmota_pulse_time", "weather"}) {
 		t.Errorf("jobs after reload %v", names)
 	}
 	// Zone metadata stays available even when both automations are disabled.

@@ -164,9 +164,16 @@ const SetupModel = (() => {
 		return { body: { [key]: number } };
 	}
 
+	// pulseTimePayload is the expected PulseTime of the Tasmota relays (O-54).
+	function pulseTimePayload(value) {
+		const minutes = Number(value);
+		if (value === "" || !Number.isInteger(minutes) || minutes < 1 || minutes > 1080) return { error: "pulseTime" };
+		return { body: { tasmota: { pulseTimeMinutes: minutes } } };
+	}
+
 	return {
 		weatherPayload, zoneNamesPayload, defaultDuration, zoneCreatePayload, controlPayload, deviceTestPayload, zoneRunning, tabFromHash, updateControl, backendMessageKey, suggestedOutput,
-		seasonalPayload, seasonalPercent, dailyCheckPayload, moisturePayload,
+		seasonalPayload, seasonalPercent, dailyCheckPayload, moisturePayload, pulseTimePayload,
 	};
 })();
 
@@ -816,6 +823,25 @@ function initSetupPage() {
 		target.append(el("p", t("moistureHint"), "field-hint"));
 	}
 
+	// --- Expected PulseTime (O-54) ---
+
+	const pulseTimeForm = $("[data-pulse-time-form]");
+	const pulseTimeSaveButton = $("[data-pulse-time-save]");
+
+	function renderPulseTime(config) {
+		pulseTimeForm.replaceChildren();
+		inputField(pulseTimeForm, "pulse_time", t("pulseTime"), "number", config.tasmota?.pulseTimeMinutes ?? 15, { min: "1", max: "1080", step: "1", required: "" });
+	}
+
+	async function savePulseTime() {
+		const result = SetupModel.pulseTimePayload(pulseTimeForm.elements.pulse_time?.value ?? "");
+		if (result.error) { notify(t("pulseTimeInvalid"), true); return; }
+		await action(pulseTimeSaveButton, async () => {
+			await request("/api/settings/config", json(result.body));
+			notify(t("saveOk"));
+		});
+	}
+
 	async function load() {
 		try {
 			const [config, sequences, winter, daily, seasonal, mqtt] = await Promise.all([
@@ -828,6 +854,7 @@ function initSetupPage() {
 			moistureCheckbox.disabled = false;
 			state.sequences = Array.isArray(sequences) ? sequences : [];
 			renderWeather(config);
+			renderPulseTime(config);
 			$("[data-loxone-host]").textContent = `${t("host")}: ${config.loxone?.host || t("notConfigured")}`;
 			winterCheckbox.checked = Boolean(winter.enabled);
 			renderSeasonal(seasonal);
@@ -859,6 +886,8 @@ function initSetupPage() {
 		});
 	});
 	weatherSaveButton.addEventListener("click", saveWeather);
+	pulseTimeSaveButton.addEventListener("click", savePulseTime);
+	pulseTimeForm.addEventListener("submit", event => { event.preventDefault(); savePulseTime(); });
 	zoneNamesSaveButton.addEventListener("click", saveZoneNames);
 	$("[data-add-zone]").addEventListener("click", () => {
 		renderZoneCreate();

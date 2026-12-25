@@ -301,3 +301,11 @@ test("a boosted navigation initializes each settings page once", () => {
 	docListeners["htmx:afterSettle"]();
 	assert.equal(timers(), 2);
 });
+
+test("the expected PulseTime is a whole number of minutes", () => {
+	assert.deepEqual(model.pulseTimePayload("15"), { body: { tasmota: { pulseTimeMinutes: 15 } } });
+	assert.deepEqual(model.pulseTimePayload("1080"), { body: { tasmota: { pulseTimeMinutes: 1080 } } });
+	for (const value of ["", "0", "-5", "1081", "1.5", "x"]) {
+		assert.deepEqual(model.pulseTimePayload(value), { error: "pulseTime" }, value);
+	}
+});

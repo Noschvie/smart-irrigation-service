@@ -117,6 +117,8 @@ templ SetupPage(meta PageMeta, initial map[string]json.RawMessage) {
 			data-sequence-required={ i18n.Text(ctx, "setup.sequence_required") }
 			data-not-reported={ i18n.Text(ctx, "setup.not_reported") }
 			data-moisture-invalid={ i18n.Text(ctx, "setup.moisture_invalid") }
+			data-pulse-time={ i18n.Text(ctx, "setup.pulse_time") }
+			data-pulse-time-invalid={ i18n.Text(ctx, "setup.pulse_time_invalid") }
 			data-connection-ok={ i18n.Text(ctx, "setup.connection_ok") }
 			data-export-saved={ i18n.Text(ctx, "setup.export_saved") }
 		>
@@ -134,6 +136,12 @@ templ SetupPage(meta PageMeta, initial map[string]json.RawMessage) {
 					<h2>{ i18n.Text(ctx, "setup.loxone_title") }</h2>
 					<p data-loxone-host>{ i18n.Text(ctx, "setup.loading") }</p>
 					<button class="button button-secondary" type="button" data-loxone-test>{ i18n.Text(ctx, "setup.connection_test") }</button>
+				</section>
+				<section class="panel">
+					<h2>{ i18n.Text(ctx, "setup.pulse_time_title") }</h2>
+					<p class="field-hint">{ i18n.Text(ctx, "setup.pulse_time_hint") }</p>
+					<form data-pulse-time-form class="setup-grid"></form>
+					<button class="button button-primary" type="button" data-pulse-time-save>{ i18n.Text(ctx, "setup.save") }</button>
 				</section>
 			</div>
 			<div class="setup-tab-panel" role="tabpanel" id="setup-panel-zones" aria-labelledby="setup-tab-zones" data-setup-panel="zones" hidden>

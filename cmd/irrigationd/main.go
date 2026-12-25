@@ -26,6 +26,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sync/atomic"
 	"syscall"
 	"time"
 	_ "time/tzdata" // time zones also without tzdata in the image
@@ -145,6 +146,8 @@ func serve(ctx context.Context, getenv func(string) string, stdout, stderr io.Wr
 	var ctl *control.Controller
 	var mq *mqtt.Client
 	var in *inbound
+	var pulse *pulseCheck
+	var pulseChecked atomic.Bool // the check after the start is done
 	moistureEnabled := func() bool { return appCfg.Get().MoistureEnabled }
 	mq = mqtt.New(mqtt.Options{
 		Logger:          logger.With("component", "mqtt"),
@@ -157,6 +160,7 @@ func serve(ctx context.Context, getenv func(string) string, stdout, stderr io.Wr
 			return wm.Enabled, err
 		},
 		OnConnect: func(ctx context.Context) {
+			ctl.RecoverNow()
 			zs, err := db.TasmotaZoneTargets(ctx)
 			if err != nil {
 				logger.Error("database", "op", "tasmota zones", "error", err)
@@ -167,9 +171,16 @@ func serve(ctx context.Context, getenv func(string) string, stdout, stderr io.Wr
 				targets[i] = control.ToZone(z)
 			}
 			mq.QueryTasmota(ctx, targets)
+			if !pulseChecked.Load() && pulse.run(ctx) {
+				pulseChecked.Store(true)
+			}
 		},
 	})
 	loxone := &actuator.Loxone{Config: func() appconfig.Loxone { return appCfg.Get().Loxone }}
+	pulseTimes := actuator.NewPulseTimes()
+	pulse = &pulseCheck{db: db, pub: mq, times: pulseTimes, moistureEnabled: moistureEnabled,
+		expected: func() time.Duration { return time.Duration(appCfg.Get().PulseTimeMinutes) * time.Minute },
+		log:      logger.With("component", "tasmota")}
 	ctl = control.New(control.Options{
 		Store: db,
 		Actuators: actuator.Set{
@@ -177,11 +188,11 @@ func serve(ctx context.Context, getenv func(string) string, stdout, stderr io.Wr
 			store.MethodTasmota: &actuator.Tasmota{Pub: mq, Feedback: feedback},
 		},
 		Logger: logger.With("component", "control"),
-		Status: statusFanout{mq: mq, hub: hub},
+		Status: statusFanout{mq: mq, hub: hub, pulse: pulse},
 		// Failed valve commands reach the WebSocket clients (BE-02).
 		OnFailure: func(f control.Failure) { hub.Broadcast(zoneErrorEvent(f)) },
 	})
-	in = &inbound{db: db, ctl: ctl, feedback: feedback, hub: hub, base: mq.BaseTopic, now: time.Now,
+	in = &inbound{db: db, ctl: ctl, feedback: feedback, pulseTimes: pulseTimes, hub: hub, base: mq.BaseTopic, now: time.Now,
 		log: logger.With("component", "mqtt"), moistureEnabled: moistureEnabled}
 	if err := ctl.Recover(ctx); err != nil {
 		logger.Error("database", "op", "active zones", "error", err)
@@ -190,6 +201,9 @@ func serve(ctx context.Context, getenv func(string) string, stdout, stderr io.Wr
 	if err := mq.Apply(ctx, appCfg.Get().MQTT); err != nil {
 		logger.Error("MQTT not started", "error", err)
 	}
+	// Close valves left open by a crash (#114); Tasmota as soon as MQTT is
+	// connected.
+	ctl.StartRecovery(func(z actuator.Zone) bool { return z.Method != store.MethodTasmota || mq.Connected() })
 
 	// Weather, automations and scheduler (plan 5.6).
 	wx := weather.NewService(appCfg.Get)
@@ -199,7 +213,7 @@ func serve(ctx context.Context, getenv func(string) string, stdout, stderr io.Wr
 	irr := &irrigation.Service{Store: db, Runner: ctl, Location: cfg.Timezone, Logger: logger.With("component", "automation"),
 		Weather: wx, Results: mq, MoistureEnabled: moistureEnabled}
 	sched := scheduler.New(nil, logger.With("component", "scheduler"))
-	auto := &automations{sched: sched, db: db, irr: irr, wx: wx, loc: cfg.Timezone, log: logger.With("component", "scheduler")}
+	auto := &automations{sched: sched, db: db, irr: irr, wx: wx, pulse: pulse, loc: cfg.Timezone, log: logger.With("component", "scheduler")}
 	auto.start(ctx)
 	go wx.Fetch(ctx) // initial weather data, as the Node backend
 

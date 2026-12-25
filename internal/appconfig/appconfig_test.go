@@ -123,6 +123,30 @@ func TestMoistureSettingCompatibility(t *testing.T) {
 	}
 }
 
+func TestPulseTimeSettingCompatibility(t *testing.T) {
+	const key = "app.tasmota.pulse_time_minutes"
+	values := Default().Settings()
+	if values[key] != "15" {
+		t.Fatalf("default %q, want 15", values[key])
+	}
+	delete(values, key) // databases and backups of older versions
+	if cfg, err := FromSettings(values); err != nil || cfg.PulseTimeMinutes != DefaultPulseTimeMinutes {
+		t.Fatalf("old settings: %+v, %v", cfg, err)
+	}
+	for _, v := range []string{"1", "20", "1080"} {
+		values[key] = v
+		if cfg, err := FromSettings(values); err != nil || cfg.Settings()[key] != v {
+			t.Errorf("%s: %+v, %v", v, cfg, err)
+		}
+	}
+	for _, v := range []string{"", "0", "-1", "1081", "1.5", "x"} {
+		values[key] = v
+		if _, err := FromSettings(values); err == nil {
+			t.Errorf("%q accepted", v)
+		}
+	}
+}
+
 func TestUpdatePersistsKeyValuesAndKeepsRuntimeSettingsOut(t *testing.T) {
 	db, _ := openDB(t)
 	cfg, _, err := LoadDatabase(context.Background(), db, "")
@@ -161,17 +185,17 @@ func TestUpdatePersistsKeyValuesAndKeepsRuntimeSettingsOut(t *testing.T) {
 }
 
 func TestFromSettingsRejectsInvalidValues(t *testing.T) {
-	valid := (Config{Initialized: true, Weather: NormalizeWeather(nil)}).Settings()
+	valid := Default().Settings()
 	valid["app.weather.provider"] = "not-a-provider"
 	if _, err := FromSettings(valid); err == nil {
 		t.Fatal("invalid provider accepted")
 	}
-	valid = (Config{Initialized: true, Weather: NormalizeWeather(nil)}).Settings()
+	valid = Default().Settings()
 	valid["app.weather.latitude"] = "NaN"
 	if _, err := FromSettings(valid); err == nil {
 		t.Fatal("NaN latitude accepted")
 	}
-	valid = (Config{Initialized: true, Weather: NormalizeWeather(nil)}).Settings()
+	valid = Default().Settings()
 	valid["app.mqtt.password"] = "secret"
 	if _, err := FromSettings(valid); err == nil {
 		t.Fatal("unknown device setting accepted")

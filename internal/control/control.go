@@ -247,6 +247,9 @@ type valve struct {
 	state   valveState
 	owner   *run
 	release chan struct{} // closed when owner loses the valve
+	// recovering: left open by an uncontrolled end of the backend and to be
+	// closed by the recovery; recoveryFailed: a failure was reported.
+	recovering, recoveryFailed bool
 }
 
 func (v *valve) releaseOwner() {
@@ -282,6 +285,9 @@ type Controller struct {
 	stopGen  uint64 // counts global stops; starts at 1
 	stopping int    // global stops in progress; no run starts meanwhile
 	wg       sync.WaitGroup
+
+	recoverWake chan struct{} // RecoverNow
+	recoverStop chan struct{} // closed by Close
 }
 
 // New returns a controller.
@@ -303,6 +309,9 @@ func New(o Options) *Controller {
 		valves:  map[int64]*valve{},
 		runs:    map[string]*run{},
 		stopGen: 1,
+
+		recoverWake: make(chan struct{}, 1),
+		recoverStop: make(chan struct{}),
 	}
 }
 
@@ -314,13 +323,16 @@ func (c *Controller) StopGeneration() uint64 {
 	return c.stopGen
 }
 
-// Recover takes the zones stored as active as valves of unknown state, so
-// that interlock and stop-all switch them off after a restart.
+// Recover takes the zones stored as active as valves of unknown state, and
+// those of steps that were running: their ON command may have been sent just
+// before the end. Interlock and stop-all switch them off after a restart;
+// StartRecovery does so without waiting for either.
 func (c *Controller) Recover(ctx context.Context) error {
 	records, err := c.o.Store.RunRecords(ctx, c.clk.Now())
 	if err != nil {
 		return err
 	}
+	running := map[int64]bool{}
 	for _, record := range records {
 		if record.FinishedAt != nil {
 			continue
@@ -332,6 +344,9 @@ func (c *Controller) Recover(ctx context.Context) error {
 		st.State, st.FinishedAt, st.Reason = RunInterrupted, c.clk.Now(), "Backend-Neustart; nicht fortgesetzt"
 		for i := range st.Steps {
 			if s := &st.Steps[i]; s.State == StepPending || s.State == StepRunning {
+				if s.State == StepRunning {
+					running[s.ZoneID] = true
+				}
 				s.State = StepInterrupted
 			}
 		}
@@ -343,15 +358,27 @@ func (c *Controller) Recover(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	for _, zt := range zs {
+		delete(running, zt.ID)
+	}
+	for id := range running {
+		zt, found, err := c.o.Store.ZoneTarget(ctx, id)
+		if err != nil {
+			return err
+		}
+		if found {
+			zs = append(zs, zt)
+		}
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	for _, zt := range zs {
 		if _, ok := c.valves[zt.ID]; !ok {
-			c.valves[zt.ID] = &valve{zone: ToZone(zt), state: valveUncertain}
+			c.valves[zt.ID] = &valve{zone: ToZone(zt), state: valveUncertain, recovering: true}
 		}
 	}
 	if len(zs) > 0 {
-		c.log.Warn("zones stored as active after start; state unknown until switched off", "zones", len(zs))
+		c.log.Warn("valves possibly left open before the restart; state unknown until switched off", "zones", len(zs))
 	}
 	return nil
 }
@@ -899,9 +926,13 @@ func (c *Controller) switchOffLocked(z actuator.Zone, t Trigger) (actuator.Resul
 	if res.Feedback != actuator.Unconfirmed {
 		c.dbErr("set zone inactive", z.ID, c.o.Store.SetZoneActive(ctx, z.ID, false))
 	}
-	c.dbErr("write history", z.ID, c.o.Store.WriteHistory(ctx, store.HistoryEntry{
-		ZoneID: z.ID, ZoneName: z.Name, TriggerType: t.Type, TriggerSource: t.Source, ControlMethod: z.Method,
-	}))
+	// The recovery repeats an unconfirmed command until it is confirmed;
+	// only then it belongs into the history.
+	if t != restartTrigger || res.Feedback != actuator.Unconfirmed {
+		c.dbErr("write history", z.ID, c.o.Store.WriteHistory(ctx, store.HistoryEntry{
+			ZoneID: z.ID, ZoneName: z.Name, TriggerType: t.Type, TriggerSource: t.Source, ControlMethod: z.Method,
+		}))
+	}
 	if c.o.Status != nil && res.Feedback != actuator.Unconfirmed {
 		c.o.Status.ZoneStatus(ctx, z, false, t, 0)
 	}
@@ -1250,6 +1281,9 @@ func (c *Controller) OpenZones() []int64 {
 // goroutines until ctx is done.
 func (c *Controller) Close(ctx context.Context) error {
 	c.mu.Lock()
+	if !c.closed {
+		close(c.recoverStop)
+	}
 	c.closed = true
 	for _, r := range c.runs {
 		r.interrupted = true

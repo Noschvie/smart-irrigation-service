@@ -468,6 +468,11 @@ O-42.
   Wall-Panel, in der Einrichtung und aus dem MQTT-Hinweis der Hilfe.
   Gespeicherte Messwerte und Zoneneinstellungen bleiben erhalten.
 
+  Im Reiter „Anlage“ steht der Sollwert fuer `PulseTime` der Tasmota-Relais
+  in Minuten (1 bis 1080, Standard 15, O-54). Er ist nur der Vergleichswert
+  der taeglichen Pruefung im Backend; der Viewer stellt nichts am Geraet ein.
+  Abweichungen stehen im Log.
+
 Alle Schreibaufrufe laufen mit CSRF-Token ueber die Positivliste des Viewers
 (Admin-Pfade serverseitig gesperrt fuer `irrigation-users`); Fehler des
 Backends werden angezeigt, nichts wird automatisch wiederholt. Bestaetigungen

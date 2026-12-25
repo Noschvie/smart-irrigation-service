@@ -459,3 +459,32 @@ func (s *Store) ScheduleSequence(ctx context.Context, id int64) (seqID int64, na
 	}
 	return sid.Int64, n.String, true, nil
 }
+
+// LongestSequenceSteps returns the longest duration in minutes of every
+// zone over the steps of all sequences. Unreadable sequences are left out.
+func (s *Store) LongestSequenceSteps(ctx context.Context) (map[int64]int64, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT zones FROM sequences`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[int64]int64{}
+	for rows.Next() {
+		var zones sql.NullString
+		if err := rows.Scan(&zones); err != nil {
+			return nil, err
+		}
+		var steps []struct {
+			ZoneID   float64 `json:"zone_id"`
+			Duration float64 `json:"duration"`
+		}
+		if json.Unmarshal([]byte(zones.String), &steps) != nil {
+			continue
+		}
+		for _, st := range steps {
+			id := int64(st.ZoneID)
+			out[id] = max(out[id], int64(st.Duration))
+		}
+	}
+	return out, rows.Err()
+}

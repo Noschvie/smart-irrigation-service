@@ -28,6 +28,11 @@ const (
 	DefaultForecastDays   = 1
 	DefaultMinimumCelsius = 5
 	DefaultBaseTopic      = "irrigation"
+	// DefaultPulseTimeMinutes is the expected PulseTime of the Tasmota
+	// relays (#114, A5); it must be within 1..MaxPulseTimeMinutes, the
+	// longest time a device can hold (64800 s).
+	DefaultPulseTimeMinutes = 15
+	MaxPulseTimeMinutes     = 1080
 )
 
 // Loxone is the access to the Loxone Miniserver.
@@ -85,9 +90,11 @@ type MQTT struct {
 type Config struct {
 	Initialized     bool
 	MoistureEnabled bool
-	Loxone          Loxone
-	Weather         Weather
-	MQTT            MQTT
+	// PulseTimeMinutes is the PulseTime the Tasmota relays should be set to.
+	PulseTimeMinutes int
+	Loxone           Loxone
+	Weather          Weather
+	MQTT             MQTT
 	// Extra keeps other top-level keys of the file (e.g. setup_complete)
 	// unchanged.
 	Extra map[string]json.RawMessage
@@ -96,9 +103,10 @@ type Config struct {
 // Default returns the configuration of a new installation.
 func Default() Config {
 	return Config{
-		MoistureEnabled: true,
-		Weather:         NormalizeWeather(nil),
-		MQTT:            MQTT{BaseTopic: DefaultBaseTopic},
+		MoistureEnabled:  true,
+		PulseTimeMinutes: DefaultPulseTimeMinutes,
+		Weather:          NormalizeWeather(nil),
+		MQTT:             MQTT{BaseTopic: DefaultBaseTopic},
 	}
 }
 

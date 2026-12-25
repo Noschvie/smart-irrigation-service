@@ -23,6 +23,13 @@ backend) used [Semantic Versioning](https://semver.org/).
   und erhalten `moisture_status: disabled`; Messwerte und Zoneneinstellungen
   bleiben gespeichert. Dashboard, Wall-Panel, Einrichtung und MQTT-Hilfe
   blenden die Feuchteanzeigen bei deaktivierter Option aus.
+- Tasmota: Das Backend liest `PulseTime` aller zugeordneten Relais taeglich
+  um 3 Uhr und nach dem Start und protokolliert Abweichungen vom Sollwert,
+  abgeschaltetes `PulseTime` und zu kurze Werte (#114). Es aendert nichts am
+  Geraet. Sollwert unter „Einstellungen“, Reiter „Anlage“, oder ueber
+  `tasmota.pulseTimeMinutes` in `GET/POST /api/settings/config` (Standard 15
+  Minuten). Startet eine Zone laenger als der Geraetewert, steht eine Warnung
+  im Log.
 
 ### Changed
 - Viewer: Das Dashboard kommt fertig befuellt vom Server (#110, O-52). Zonen
@@ -55,6 +62,10 @@ backend) used [Semantic Versioning](https://semver.org/).
   die Planungseditoren zeigen weiterhin alle Zonen.
 
 ### Fixed
+- Nach einem Absturz oder Stromausfall schliesst das Backend beim Start alle
+  Ventile, die als offen gespeichert sind, und wiederholt das bis zum Erfolg
+  (#114). Bisher blieben sie offen, bis eine andere Zone startete oder jemand
+  stoppte.
 - Viewer: Die Einstellungen blieben beim zweiten Aufruf ueber die Navigation
   bei „Wird geladen“ stehen, bis die Seite neu geladen wurde.
 - Wall-Panel: In schmalen Karten (iPad quer mit vier Karten) brechen
