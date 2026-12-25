@@ -113,6 +113,8 @@ backend) used [Semantic Versioning](https://semver.org/).
   untereinander, breite Karten behalten eine Zeile pro Tag. Uhrzeit mit
   Wochentag der naechsten Zeitplaene, Stundenzeiten, Mengen und Feuchtewerte
   bleiben einzeilig.
+- README: MQTT-Themen und Broker-Konfiguration an das Go-Backend angepasst. Bisher
+  standen dort Themen, die das Backend weder sendet noch empfaengt.
 
 ## [v2026.12.13] - 2026-12-13
 

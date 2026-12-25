@@ -198,24 +198,45 @@ Both require the administrator role; neither is served on the backend port.
 
 ### Configuration
 
-Configure the MQTT broker in the viewer's setup page.
+Set `IRRIGATION_MQTT_ENABLED=true`, the broker URL and optional credentials
+through the `IRRIGATION_MQTT_*` variables in `.env`. The viewer's Setup page
+shows the connection status and the base topic.
 
 ### Topics
 
-**Status Updates (automatically sent):**
+`irrigation` is the default base topic (`IRRIGATION_MQTT_BASE_TOPIC`); `1` is an
+example zone id.
+
+**Status updates (sent by the backend, retained):**
 
 ```
-irrigation/zone/1/state         # on/off
-irrigation/zone/1/moisture      # 0-100
-irrigation/system/wintermode    # true/false
+irrigation/status/system                     # Online/Offline (also the last will)
+irrigation/status/zone/1                     # ON/OFF
+irrigation/status/winter-mode                # active/inactive
+irrigation/status/pause                      # active/inactive
+irrigation/status/daily-check                # result of the daily check (JSON)
+irrigation/detail/zone/1                     # last start: trigger, duration, ... (JSON)
+irrigation/detail/pause                      # active, start, end (JSON)
+irrigation/detail/daily-check/timestamp      # also zones-watered, zones-skipped, reason
+irrigation/detail/system/version             # backend version
+irrigation/detail/system/uptime              # time of the last connect (Unix time in ms)
 ```
 
-**Sensor Inputs (received):**
+**Commands (received):**
 
 ```
-irrigation/sensor/moisture1     # 0-100
-irrigation/sensor/moisture2     # 0-100
+irrigation/command/zone/1                    # start (10 minutes) or stop
 ```
+
+**Soil moisture (received, unless moisture is disabled in the setup):**
+
+```
+irrigation/moisture/zone/1                   # 0-100
+tele/<device>/SENSOR                         # Tasmota JSON with a top-level "Moisture" value
+```
+
+Tasmota valves are switched with `cmnd/<device>/POWER<n>` and report their state
+on `stat/<device>/POWER<n>`. Details: [docs/BACKEND.md](docs/BACKEND.md).
 
 ## 💡 LED Ring Status Display (IrrigationLEDStatus.be)
 
