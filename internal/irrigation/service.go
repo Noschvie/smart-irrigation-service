@@ -17,6 +17,11 @@ import (
 	"github.com/Noschvie/smart-irrigation-service/internal/weather"
 )
 
+// PulseTimeReserve is how much longer the PulseTime of a device should be
+// than its longest run (#114, A2). The weather factor extends a zone at most
+// up to this reserve.
+const PulseTimeReserve = time.Minute
+
 // ErrSequenceNotFound: the sequence does not exist.
 var ErrSequenceNotFound = errors.New("Sequenz nicht gefunden")
 
@@ -147,7 +152,7 @@ func (s *Service) currentScale(ctx context.Context) (Scale, error) {
 	scale.Limits = map[int64]int64{}
 	for _, z := range zones {
 		if z.Method == store.MethodTasmota {
-			scale.Limits[z.ID] = int64(s.PulseTime() / time.Minute)
+			scale.Limits[z.ID] = int64((s.PulseTime() - PulseTimeReserve) / time.Minute)
 		}
 	}
 	return scale, nil

@@ -75,7 +75,7 @@ func TestWeatherFactor(t *testing.T) {
 			}
 		}
 	}
-	check("hot", control.Factor{Value: 1.5, Source: SourceWeather}, 18, 15)
+	check("hot", control.Factor{Value: 1.5, Source: SourceWeather}, 18, 14)
 	balance.Factor = 0
 	check("after rain", control.Factor{Source: SourceWeather}, 0, 0)
 	balance = weather.Balance{Reason: weather.BalanceProvider}

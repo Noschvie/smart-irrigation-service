@@ -409,7 +409,7 @@
   "setup.et_days": "Zeitraum (Tage)",
   "setup.et_reference": "Referenzwert (mm pro Tag)",
   "setup.et_max": "Obergrenze (%)",
-  "setup.et_days_hint": "Der Zeitraum sollte mindestens so lang sein wie die größte Pause zwischen zwei Läufen. Der Vorschlag für den Referenzwert ist die mittlere Verdunstung von Juni bis August der letzten fünf Jahre am gespeicherten Standort. Tasmota-Zonen werden höchstens bis zum PulseTime-Sollwert verlängert.",
+  "setup.et_days_hint": "Der Zeitraum sollte mindestens so lang sein wie die größte Pause zwischen zwei Läufen. Der Vorschlag für den Referenzwert ist die mittlere Verdunstung von Juni bis August der letzten fünf Jahre am gespeicherten Standort. Tasmota-Zonen werden höchstens bis eine Minute unter den PulseTime-Sollwert verlängert.",
   "setup.et_invalid": "Erlaubt sind 1 bis 7 Tage, 0,5 bis 15 mm pro Tag und eine Obergrenze von 100 bis 200 %.",
   "setup.et_current": "Aktuell mit den gespeicherten Werten: {percent} % (Verdunstung {et} mm, Regen {rain} mm in {days} × 24 Stunden).",
   "setup.et_unavailable": "Der Wetterfaktor ist derzeit nicht verfügbar.",

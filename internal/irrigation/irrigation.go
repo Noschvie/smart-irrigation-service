@@ -90,7 +90,7 @@ const (
 )
 
 // Scale adjusts durations with the factor of a run (#115). A weather factor
-// above 100 % extends a zone at most to its limit, the time after which its
+// above 100 % extends a zone at most to its limit, PulseTimeReserve before its
 // device closes the valve by itself.
 type Scale struct {
 	control.Factor

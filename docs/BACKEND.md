@@ -832,9 +832,11 @@ Festlegungen (vom Product Owner am 2026-12-25 angenommen):
 
 Mindestfaktor (10 %) und Mindestdauer (2 Minuten) gelten wie beim
 Saisonfaktor; der Grund heisst dann `Wetterfaktor zu niedrig (x%)`. Bei
-Tasmota-Zonen verlaengert der Wetterfaktor hoechstens bis zum Sollwert
-`app.tasmota.pulse_time_minutes` (oder bis zur laengeren Basisdauer), weil
-das Geraet das Ventil danach selbst schliesst.
+Tasmota-Zonen verlaengert der Wetterfaktor hoechstens bis eine Minute unter
+den Sollwert `app.tasmota.pulse_time_minutes`, beim Standard von 15 also bis
+14 Minuten: Das Geraet schliesst das Ventil nach `PulseTime` selbst, und die
+Reserve entspricht A2 aus #114. Eine laengere Basisdauer wird nicht gekuerzt,
+aber auch nicht verlaengert.
 
 Grenzen: Regen und Verdunstung sind Modellwerte fuer den Standort, keine
 Messung im Garten; ein oertliches Gewitter kann fehlen. Die Wetterregeln

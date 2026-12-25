@@ -409,7 +409,7 @@
   "setup.et_days": "Period (days)",
   "setup.et_reference": "Reference value (mm per day)",
   "setup.et_max": "Upper limit (%)",
-  "setup.et_days_hint": "The period should be at least as long as the longest gap between two runs. The suggested reference value is the mean evapotranspiration from June to August of the last five years at the saved location. Tasmota zones are extended at most to the expected PulseTime.",
+  "setup.et_days_hint": "The period should be at least as long as the longest gap between two runs. The suggested reference value is the mean evapotranspiration from June to August of the last five years at the saved location. Tasmota zones are extended at most to one minute below the expected PulseTime.",
   "setup.et_invalid": "Allowed are 1 to 7 days, 0.5 to 15 mm per day and an upper limit of 100 to 200%.",
   "setup.et_current": "Currently with the saved values: {percent}% (evapotranspiration {et} mm, rain {rain} mm in {days} × 24 hours).",
   "setup.et_unavailable": "The weather factor is currently not available.",
