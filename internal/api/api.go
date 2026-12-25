@@ -92,6 +92,8 @@ type Options struct {
 	// settings changed (scheduler reload, plan 5.6).
 	OnSchedulesChanged func()
 	OnMoistureChanged  func()
+	// OnPauseChanged is called after the pause was set or removed (#117).
+	OnPauseChanged func()
 	// Weather serves /api/weather; without it those routes are not
 	// served.
 	Weather  *weather.Service
@@ -196,6 +198,9 @@ func (s *server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/settings/config", s.postSettingsConfig)
 	mux.HandleFunc("GET /api/settings/winter-mode", s.getWinterMode)
 	mux.HandleFunc("POST /api/settings/winter-mode", s.postWinterMode)
+	mux.HandleFunc("GET /api/settings/pause", s.getPause)
+	mux.HandleFunc("POST /api/settings/pause", s.postPause)
+	mux.HandleFunc("DELETE /api/settings/pause", s.deletePause)
 	mux.HandleFunc("GET /api/settings/daily-check", s.getDailyCheck)
 	mux.HandleFunc("POST /api/settings/daily-check", s.postDailyCheck)
 	mux.HandleFunc("GET /api/settings/control-methods", s.controlMethods)

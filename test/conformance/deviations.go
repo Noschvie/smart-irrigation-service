@@ -98,6 +98,12 @@ var deviations = []Deviation{
 		Backends: []string{BackendNode},
 	},
 	{
+		ID: "PAUSE", Issue: "#117",
+		Summary:  "GET, POST and DELETE /settings/pause do not exist (404): the automations can only be stopped by the winter lock",
+		Target:   "one pause of the automations with start and end",
+		Backends: []string{BackendNode},
+	},
+	{
 		ID: "BE-11-RUNS", Issue: "BE-11 (#11), E-09",
 		Summary:  "GET /runs and /runs/{id} do not exist (404); asynchronous sequence starts have no run_id",
 		Target:   "persistent reconnect snapshot with distinct run IDs, progress, results and bounded history; additive run_id in sequence/schedule start responses",

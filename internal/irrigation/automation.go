@@ -44,6 +44,22 @@ func (s *Service) winterLock(ctx context.Context) (bool, error) {
 	return wm.Enabled, err
 }
 
+// ErrPaused: the automations are paused (#117). Manual starts stay allowed.
+var ErrPaused = errors.New("Pause aktiv")
+
+// paused reads whether the automations are paused now, and until when.
+func (s *Service) paused(ctx context.Context) (until time.Time, on bool, err error) {
+	p, err := s.Store.Pause(ctx)
+	if err != nil || !p.Active(s.now()) {
+		return time.Time{}, false, err
+	}
+	loc := s.Location
+	if loc == nil {
+		loc = time.UTC
+	}
+	return p.End.In(loc), true, nil
+}
+
 // weatherSkip runs the weather check; false without a weather service.
 func (s *Service) weatherSkip(ctx context.Context) (bool, string) {
 	if s.Weather == nil {
@@ -56,7 +72,7 @@ func (s *Service) weatherSkip(ctx context.Context) (bool, string) {
 
 // RunSchedule starts the sequence of a schedule at its time: not under
 // the winter lock and not if the weather forbids watering, as the Node
-// backend. The run is of kind schedule with trigger schedule/schedule_<id>.
+// backend, and not during a pause (#117). The run is of kind schedule with trigger schedule/schedule_<id>.
 func (s *Service) RunSchedule(ctx context.Context, id int64) (SequenceRun, error) {
 	log := s.logger().With("schedule", id)
 	gen := s.Runner.StopGeneration()
@@ -72,6 +88,12 @@ func (s *Service) RunSchedule(ctx context.Context, id int64) (SequenceRun, error
 	} else if on {
 		log.Info("schedule skipped: winter lock")
 		return SequenceRun{}, control.ErrWinterLock
+	}
+	if until, on, err := s.paused(ctx); err != nil {
+		return SequenceRun{}, err
+	} else if on {
+		log.Info("schedule skipped: pause", "until", until.Format(time.RFC3339))
+		return SequenceRun{}, ErrPaused
 	}
 	if skip, detail := s.weatherSkip(ctx); skip {
 		log.Info("schedule skipped: weather", "reason", detail)
@@ -121,6 +143,8 @@ type DailyCheckResult struct {
 	SequenceRun     *SequenceRef     `json:"sequenceRun"`
 	Reason          string           `json:"reason"`
 	RunID           string           `json:"run_id,omitempty"`
+	// PausedUntil is the end of the pause that skipped the check (#117).
+	PausedUntil string `json:"pausedUntil,omitempty"`
 }
 
 // Daily check modes.
@@ -165,7 +189,7 @@ func stepReason(st control.StepStatus) string {
 
 // DailyCheck runs the daily check now and waits until its run has
 // finished; the scheduler calls it at the configured time. Like the Node
-// backend it checks the winter lock, reads the rain probability for the
+// backend it checks the winter lock (and the pause, #117), reads the rain probability for the
 // report and runs either the configured sequence or the enabled zones by
 // priority (single-zone mode, 60 seconds between zones). In single-zone
 // mode a valid moisture above the threshold skips a zone; without a valid
@@ -250,6 +274,13 @@ func (s *Service) dailyCheck(ctx context.Context, res *DailyCheckResult, gen uin
 	res.WinterMode = on
 	if on {
 		res.Reason = "Wintersperre aktiv"
+		return nil
+	}
+	if until, on, err := s.paused(ctx); err != nil {
+		return err
+	} else if on {
+		res.PausedUntil = until.Format(time.RFC3339)
+		res.Reason = ErrPaused.Error()
 		return nil
 	}
 	if s.Weather != nil {
@@ -433,7 +464,8 @@ var ErrMoistureDisabled = errors.New("Bodenfeuchte ist deaktiviert")
 // scheduler): the enabled zones with auto_water_enabled whose valid
 // measurement is at or below the threshold, one after the other in one
 // run (5 seconds between zones), with the decided duration adjusted to the
-// season. Not under the winter lock or if the weather forbids watering.
+// season. Not under the winter lock, during a pause or if the weather
+// forbids watering.
 func (s *Service) MoistureRun(ctx context.Context) (Plan, string, error) {
 	if !s.moistureEnabled() {
 		return Plan{}, "", ErrMoistureDisabled
@@ -463,6 +495,12 @@ func (s *Service) MoistureRun(ctx context.Context) (Plan, string, error) {
 	} else if on {
 		log.Info("moisture automation skipped: winter lock")
 		return plan, "", control.ErrWinterLock
+	}
+	if until, on, err := s.paused(ctx); err != nil {
+		return plan, "", err
+	} else if on {
+		log.Info("moisture automation skipped: pause", "until", until.Format(time.RFC3339))
+		return plan, "", ErrPaused
 	}
 	if skip, detail := s.weatherSkip(ctx); skip {
 		log.Info("moisture automation skipped: weather", "reason", detail)

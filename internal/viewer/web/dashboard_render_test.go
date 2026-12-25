@@ -44,6 +44,7 @@ func newFakeBackend(t *testing.T, answers map[string]string) *fakeBackend {
 	b := &fakeBackend{answers: map[string]string{
 		"/api/zones":                `[]`,
 		"/api/settings/winter-mode": `{"enabled":false}`,
+		"/api/settings/pause":       `{"active":false,"start":null,"end":null}`,
 		"/api/settings/config":      `{"weather":{"rain":{"thresholdMm":2,"forecastDays":1}}}`,
 		"/api/weather/status":       `{"status":"healthy","restriction":{"reason":"none"}}`,
 		"/api/weather/complete":     `{"current":{},"forecast":{}}`,
@@ -168,6 +169,45 @@ func TestDashboardEmptyZones(t *testing.T) {
 		}
 		if winter := part(t, body, "winter"); !strings.Contains(strings.SplitN(winter, ">", 2)[0], "hidden") {
 			t.Errorf("winter notice shown: %s", winter)
+		}
+	}
+}
+
+func TestDashboardPause(t *testing.T) {
+	hidden := func(s string) bool { return strings.Contains(strings.SplitN(s, ">", 2)[0], "hidden") }
+	for _, tc := range []struct{ pause, lang, want string }{
+		{`{"active":true,"start":"2026-12-09T12:00:00+01:00","end":"2026-12-10T12:00:00+01:00"}`, "de",
+			"Pause bis 10.12.26, 12:00: Die Automatik startet nicht; manuelle Starts bleiben möglich. Pause beenden"},
+		{`{"active":true,"start":"2026-12-09T11:00:00Z","end":"2026-12-10T11:00:00Z"}`, "en",
+			"Paused until 10/12/2026, 12:00: the automation does not start; manual starts stay possible. End pause"},
+		{`{"active":false,"start":"2026-12-24T06:00:00+01:00","end":"2026-12-27T18:30:00+01:00"}`, "de",
+			"Pause geplant: 24.12.26, 06:00 bis 27.12.26, 18:30. Pause verwerfen"},
+		{`{"active":false,"start":null,"end":null}`, "de", ""},
+		{``, "de", ""}, // unknown
+	} {
+		// Both roles may pause (D3).
+		for _, id := range []*auth.Identity{admin, user} {
+			h := newFakeBackend(t, map[string]string{"/api/settings/pause": tc.pause}).handler("", id)
+			for _, path := range []string{"/", "/fragments/dashboard/zones"} {
+				body := get(t, h, path, "Accept-Language", tc.lang).body
+				note, _, _ := strings.Cut(part(t, body, "pause"), `<div class="zone-grid"`)
+				if got := plain(note); got != tc.want {
+					t.Errorf("%s %s: %q, want %q", path, tc.pause, got, tc.want)
+				}
+				if hidden(note) != (tc.want == "") {
+					t.Errorf("%s %s: hidden = %t", path, tc.pause, hidden(note))
+				}
+				if !strings.Contains(body, `data-dialog-open="pause-dialog"`) {
+					t.Errorf("%s: no button for a pause", path)
+				}
+			}
+		}
+	}
+	page := get(t, newFakeBackend(t, nil).handler("", user), "/", "Accept-Language", "de").body
+	for _, want := range []string{`id="pause-dialog"`, `data-pause-hours="24"`, `data-pause-hours="48"`, `data-pause-hours="72"`,
+		`data-pause-form hx-boost="false"`, `type="datetime-local"`} {
+		if !strings.Contains(page, want) {
+			t.Errorf("page without %s", want)
 		}
 	}
 }

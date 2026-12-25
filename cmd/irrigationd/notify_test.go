@@ -159,6 +159,21 @@ func TestNotifyWeather(t *testing.T) {
 	}
 	e.o.checkWeather(ctx, weather.Status{Status: "suspended"})
 	e.want("warning", "Automatische Bewässerung ausgesetzt", "keines")
+	e.o.checkWeather(ctx, healthy)
+	e.want("success", recovered, "")
+
+	// The same during a pause (#117).
+	now := e.o.now()
+	if err := e.o.db.SetPause(ctx, store.Pause{Start: now.Add(-time.Hour), End: now.Add(time.Hour)}); err != nil {
+		t.Fatal(err)
+	}
+	e.o.checkWeather(ctx, outage)
+	e.none()
+	if err := e.o.db.ClearPause(ctx); err != nil {
+		t.Fatal(err)
+	}
+	e.o.checkWeather(ctx, outage)
+	e.want("warning", "Automatische Bewässerung ausgesetzt", "")
 }
 
 func TestNotifyOff(t *testing.T) {

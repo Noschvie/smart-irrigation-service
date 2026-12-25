@@ -159,6 +159,7 @@ func serve(ctx context.Context, getenv func(string) string, stdout, stderr io.Wr
 	var mq *mqtt.Client
 	var in *inbound
 	var pulse *pulseCheck
+	var pause *pauseStatus
 	var pulseChecked atomic.Bool // the check after the start is done
 	moistureEnabled := func() bool { return appCfg.Get().MoistureEnabled }
 	mq = mqtt.New(mqtt.Options{
@@ -172,6 +173,7 @@ func serve(ctx context.Context, getenv func(string) string, stdout, stderr io.Wr
 			return wm.Enabled, err
 		},
 		OnConnect: func(ctx context.Context) {
+			pause.changed()
 			ctl.RecoverNow()
 			zs, err := db.TasmotaZoneTargets(ctx)
 			if err != nil {
@@ -188,6 +190,7 @@ func serve(ctx context.Context, getenv func(string) string, stdout, stderr io.Wr
 			}
 		},
 	})
+	pause = newPauseStatus(db, mq.Pause, cfg.Timezone, logger.With("component", "automation"))
 	loxone := &actuator.Loxone{Config: func() appconfig.Loxone { return appCfg.Get().Loxone }}
 	pulseTimes := actuator.NewPulseTimes()
 	pulse = &pulseCheck{db: db, pub: mq, times: pulseTimes, moistureEnabled: moistureEnabled,
@@ -233,7 +236,14 @@ func serve(ctx context.Context, getenv func(string) string, stdout, stderr io.Wr
 	auto := &automations{sched: sched, db: db, irr: irr, wx: wx, pulse: pulse, loc: cfg.Timezone, log: logger.With("component", "scheduler")}
 	auto.start(ctx)
 	go msgs.watchWeather(ctx, clock.Real{}, wx.Status)
-	go wx.Fetch(ctx) // initial weather data, as the Node backend
+	pauseDone := make(chan struct{})
+	pauseCtx, stopPause := context.WithCancel(ctx)
+	go func() {
+		defer close(pauseDone)
+		pause.run(pauseCtx)
+	}()
+	defer func() { stopPause(); <-pauseDone }() // before the database closes
+	go wx.Fetch(ctx)                            // initial weather data, as the Node backend
 
 	handler := api.NewHandler(api.Options{
 		Logger:             logger.With("component", "api"),
@@ -252,6 +262,7 @@ func serve(ctx context.Context, getenv func(string) string, stdout, stderr io.Wr
 				logger.Error("MQTT not reconfigured after moisture setting changed", "error", err)
 			}
 		},
+		OnPauseChanged:     pause.changed,
 		WSPort:             cfg.WSPort,
 		Location:           cfg.Timezone,
 		ScheduleLocation:   auto.loc,

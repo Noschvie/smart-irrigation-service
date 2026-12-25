@@ -20,6 +20,16 @@ backend) used [Semantic Versioning](https://semver.org/).
   Auswahl der Ereignisse unter „Einstellungen“, Reiter „Anlage“, und
   `POST /api/notifications/test`. Ein aelteres Backend startet mit den neuen
   Optionen in der Datenbank nicht mehr; vor dem Update sichern.
+- Pause der Automatik (#117): Im Dashboard laesst sich die Automatik fuer 24,
+  48 oder 72 Stunden oder einen freien Zeitraum bis 10 Tage aussetzen und jederzeit
+  vorzeitig fortsetzen, fuer beide Rollen. Zeitplaene, Daily-Check und
+  Feuchte-Automatik starten dann nicht (Grund `Pause aktiv`) und werden nicht
+  nachgeholt; danach laufen sie von selbst weiter, auch nach einem Neustart.
+  Laufende Bewaesserung und manuelle Starts sind nicht betroffen. Neu sind
+  `GET`, `POST` und `DELETE /api/settings/pause` sowie die MQTT-Themen
+  `<baseTopic>/status/pause` und `<baseTopic>/detail/pause`. Dashboard und
+  Wall-Panel zeigen „Pause bis …“. Die Datenbank erhaelt Migration 4; ein
+  aelteres Go-Backend startet danach nicht mehr mit ihr.
 - Viewer: Neue Seite „Verlauf“ (`/runs`) in der Uebersicht fuer beide Rollen
   (#118, O-55). Sie zeigt die Laeufe der letzten 30 Tage mit Ausloeser, Dauer,
   Ergebnis und Grund, aufklappbar je Zone, mit Filtern nach Zone (nach

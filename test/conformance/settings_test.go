@@ -158,6 +158,25 @@ func TestWinterMode(t *testing.T) {
 	e.Call(t, "POST /settings/winter-mode", map[string]any{}).Expect(t, 400).Object(t).Failure(t)
 }
 
+func TestPause(t *testing.T) {
+	e := setup(t)
+	r := e.Call(t, "GET /settings/pause", nil)
+	if e.Deviates(t, "PAUSE", r) {
+		// The routes are Go-only in the OpenAPI document (x-backends: [go]).
+		r.Undocumented().Expect(t, 404)
+		return
+	}
+	t.Cleanup(func() { e.Call(t, "DELETE /settings/pause", nil) })
+	r.Expect(t, 200).Object(t).Equal(t, "active", false).Equal(t, "start", nil).Equal(t, "end", nil)
+
+	p := e.Call(t, "POST /settings/pause", map[string]any{"hours": 24}).Expect(t, 200).Object(t).Success(t).Obj(t, "pause")
+	p.Equal(t, "active", true).Kinds(t, "start", KString, "end", KString)
+	e.Call(t, "GET /settings/pause", nil).Expect(t, 200).Object(t).
+		Equal(t, "active", true).Equal(t, "start", p.Raw()["start"]).Equal(t, "end", p.Raw()["end"])
+	e.Call(t, "POST /settings/pause", map[string]any{"end": "2020-01-01T00:00"}).Expect(t, 400).Object(t).Failure(t)
+	e.Call(t, "DELETE /settings/pause", nil).Expect(t, 200).Object(t).Success(t).Obj(t, "pause").Equal(t, "active", false)
+}
+
 func TestDailyCheck(t *testing.T) {
 	e := setup(t)
 	prev := e.Call(t, "GET /settings/daily-check", nil).Expect(t, 200).Object(t).

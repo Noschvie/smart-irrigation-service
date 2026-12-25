@@ -134,7 +134,8 @@ func (o *notifications) DailyCheckResult(_ context.Context, result []byte, _ str
 
 // watchWeather reports once that the automations are suspended because
 // weather data have been missing for two hours, and once that they are back.
-// Under the winter lock the automations do not run anyway: no message.
+// Under the winter lock and during a pause (#117) the automations do not
+// run anyway: no message until they end.
 func (o *notifications) watchWeather(ctx context.Context, clk clock.Clock, status func() weather.Status) {
 	if !o.n.Configured() {
 		return
@@ -154,6 +155,12 @@ func (o *notifications) checkWeather(ctx context.Context, st weather.Status) {
 			o.log.Error("database", "op", "winter mode", "error", err)
 			return
 		} else if wm.Enabled {
+			return
+		}
+		if p, err := o.db.Pause(ctx); err != nil {
+			o.log.Error("database", "op", "pause", "error", err)
+			return
+		} else if p.Active(o.now()) {
 			return
 		}
 		last := "seit dem Start des Backends keines"
