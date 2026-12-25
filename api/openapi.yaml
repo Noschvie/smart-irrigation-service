@@ -922,6 +922,85 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
 
+  /weather/irrigation-factor:
+    get:
+      tags:
+        - Weather
+      summary: Aktueller Faktor der Bewaesserungsdauer (nur Go-Backend)
+      description: |
+        Faktor, der jetzt fuer Sequenzen, Zeitplaene und Daily-Check gilt
+        (#115): der Wetterfaktor, wenn er eingeschaltet und verfuegbar ist,
+        sonst der Saisonfaktor. Die Bilanz steht auch bei ausgeschaltetem
+        Wetterfaktor in balance. Es werden keine Wetterdaten abgerufen.
+        Das eingefrorene Node-Backend bietet diesen Endpunkt nicht (404).
+      operationId: getIrrigationFactor
+      x-backends: [go]
+      responses:
+        '200':
+          description: Aktueller Faktor
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IrrigationFactor'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /weather/reference-evapotranspiration:
+    get:
+      tags:
+        - Weather
+      summary: Referenzwert der Verdunstung vorschlagen (nur Go-Backend)
+      description: |
+        Mittlere Verdunstung pro Tag von Juni bis August der letzten fuenf
+        abgeschlossenen Sommer aus dem Archiv von Open-Meteo, als Vorschlag
+        fuer evapotranspiration.referenceMm (#115). Ohne Koordinaten gilt der
+        gespeicherte Standort. Es wird nichts gespeichert.
+        Das eingefrorene Node-Backend bietet diesen Endpunkt nicht (404).
+      operationId: getReferenceEvapotranspiration
+      x-backends: [go]
+      parameters:
+        - name: latitude
+          in: query
+          description: Nur zusammen mit longitude
+          schema:
+            type: number
+            minimum: -90
+            maximum: 90
+        - name: longitude
+          in: query
+          description: Nur zusammen mit latitude
+          schema:
+            type: number
+            minimum: -180
+            maximum: 180
+      responses:
+        '200':
+          description: Vorschlag
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, referenceMm, fromYear, toYear]
+                properties:
+                  success:
+                    type: boolean
+                    enum: [true]
+                  referenceMm:
+                    type: number
+                    example: 5
+                  fromYear:
+                    type: integer
+                  toYear:
+                    type: integer
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '502':
+          description: Archiv nicht erreichbar oder ohne ausreichende Werte
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /weather/clear-cache:
     post:
       tags:
@@ -2041,6 +2120,21 @@ components:
         reason:
           type: string
           description: Soweit vorhanden Grund der Vorbereitung, des Abbruchs oder Daily-Check-Zusammenfassung
+        factor:
+          type: object
+          required: [value, source]
+          description: Faktor der Dauern (#115); fehlt bei Laeufen ohne Anpassung und aelteren Laeufen
+          properties:
+            value:
+              type: number
+              minimum: 0
+            source:
+              type: string
+              enum: [season, weather]
+            fallback:
+              type: string
+              enum: [provider, no_data, stale_data, incomplete]
+              description: Warum trotz eingeschaltetem Wetterfaktor der Saisonfaktor gilt
         steps:
           type: array
           items:
@@ -2059,7 +2153,7 @@ components:
         duration_seconds:
           type: number
           minimum: 0
-          description: Geplante saisonal angepasste Dauer in Sekunden, nicht gemessene Wassermenge
+          description: Geplante, nach Saison oder Wetter angepasste Dauer in Sekunden, nicht gemessene Wassermenge
         state:
           type: string
           enum: [pending, running, done, failed, skipped, interrupted, aborted]
@@ -2647,6 +2741,8 @@ components:
           $ref: '#/components/schemas/MoistureConfig'
         tasmota:
           $ref: '#/components/schemas/TasmotaConfig'
+        evapotranspiration:
+          $ref: '#/components/schemas/EvapotranspirationConfig'
         loxone:
           type: object
           properties:
@@ -2706,6 +2802,8 @@ components:
           $ref: '#/components/schemas/MoistureConfig'
         tasmota:
           $ref: '#/components/schemas/TasmotaConfig'
+        evapotranspiration:
+          $ref: '#/components/schemas/EvapotranspirationConfig'
         weather:
           type: object
           properties:
@@ -2761,6 +2859,97 @@ components:
           maximum: 1080
           default: 15
           description: Sollwert fuer PulseTime der Tasmota-Relais in Minuten. Das Backend liest die Geraete taeglich und protokolliert Abweichungen, aendert sie aber nicht.
+
+    EvapotranspirationConfig:
+      type: object
+      required: [enabled, days, referenceMm, maxPercent]
+      description: |
+        Wetterfaktor der Bewaesserungsdauer (#115, nur Go-Backend):
+        (Verdunstung - Regen) der letzten days x 24 Stunden geteilt durch
+        referenceMm x days, begrenzt auf 0 bis maxPercent.
+      properties:
+        enabled:
+          type: boolean
+          default: false
+          description: Bei true ersetzt der Wetterfaktor den Saisonfaktor bei Sequenzen, Zeitplaenen und Daily-Check
+        days:
+          type: integer
+          minimum: 1
+          maximum: 7
+          default: 3
+        referenceMm:
+          type: number
+          minimum: 0.5
+          maximum: 15
+          default: 5
+          description: Verdunstung pro Tag in mm, fuer die die Basisdauern gelten
+        maxPercent:
+          type: integer
+          minimum: 100
+          maximum: 200
+          default: 150
+
+    IrrigationFactor:
+      type: object
+      required: [enabled, factor, percentage, source, fallback, seasonFactor, balance]
+      properties:
+        enabled:
+          type: boolean
+          description: Wetterfaktor eingeschaltet
+        factor:
+          type: number
+          minimum: 0
+          maximum: 2
+        percentage:
+          type: number
+        source:
+          type: string
+          enum: [season, weather]
+        fallback:
+          type: string
+          nullable: true
+          enum: [provider, no_data, stale_data, incomplete, null]
+          description: Warum trotz eingeschaltetem Wetterfaktor der Saisonfaktor gilt; bei gesperrtem Monat null
+        seasonFactor:
+          type: number
+          minimum: 0
+          maximum: 1
+        balance:
+          type: object
+          required: [available, reason, days, referenceMm, maxPercent, from, to, evapotranspirationMm, rainMm, factor]
+          description: Bilanz mit den gespeicherten Einstellungen; ohne Daten sind Zeitraum und Werte null
+          properties:
+            available:
+              type: boolean
+            reason:
+              type: string
+              nullable: true
+              enum: [provider, no_data, stale_data, incomplete, null]
+              description: provider = Anbieter ohne Verdunstung; no_data = noch keine Wetterdaten; stale_data = letztes Update vor zwei Stunden oder mehr; incomplete = Werte fehlen
+            days:
+              type: integer
+            referenceMm:
+              type: number
+            maxPercent:
+              type: integer
+            from:
+              type: string
+              format: date-time
+              nullable: true
+            to:
+              type: string
+              format: date-time
+              nullable: true
+              description: Letzte volle Stunde
+            evapotranspirationMm:
+              type: number
+              nullable: true
+            rainMm:
+              type: number
+              nullable: true
+            factor:
+              type: number
+              nullable: true
 
     Pause:
       type: object

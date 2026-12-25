@@ -117,7 +117,7 @@ func TestOpenMeteoParse(t *testing.T) {
 	if d == nil {
 		t.Fatalf("no data: %+v", s.Status())
 	}
-	if !strings.Contains(fp.requests[0], "forecast_days=5") || !strings.Contains(fp.requests[0], "past_days=2") ||
+	if !strings.Contains(fp.requests[0], "forecast_days=5") || !strings.Contains(fp.requests[0], "past_days=7") ||
 		!strings.Contains(fp.requests[0], "precipitation_probability_max") {
 		t.Errorf("request %s", fp.requests[0])
 	}

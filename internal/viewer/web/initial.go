@@ -20,7 +20,7 @@ var initialPaths = map[string][]string{
 	"services":  {"/api/zones", "/api/weather/status", "/api/mqtt/status", "/api/settings/winter-mode"},
 	"setup": {
 		"/api/settings/config", "/api/sequences", "/api/settings/winter-mode", "/api/settings/daily-check",
-		"/api/seasonal-factors", "/api/mqtt/status", "/api/zones",
+		"/api/seasonal-factors", "/api/mqtt/status", "/api/zones", "/api/weather/irrigation-factor",
 	},
 }
 

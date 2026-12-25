@@ -11,6 +11,7 @@ import (
 	"math"
 	"os"
 	"strconv"
+	"strings"
 
 	"github.com/Noschvie/smart-irrigation-service/internal/store"
 )
@@ -24,6 +25,10 @@ var settingKeys = []string{
 	"app.initialized",
 	"app.moisture.enabled",
 	"app.tasmota.pulse_time_minutes",
+	"app.evapotranspiration.enabled",
+	"app.evapotranspiration.days",
+	"app.evapotranspiration.reference_mm",
+	"app.evapotranspiration.max_percent",
 	"app.weather.provider",
 	"app.weather.api_key",
 	"app.weather.latitude",
@@ -37,17 +42,21 @@ var settingKeys = []string{
 // entries. Device connection settings are intentionally excluded.
 func (c Config) Settings() map[string]string {
 	return map[string]string{
-		"app.initialized":                strconv.FormatBool(c.Initialized),
-		"app.moisture.enabled":           strconv.FormatBool(c.MoistureEnabled),
-		"app.tasmota.pulse_time_minutes": strconv.Itoa(c.PulseTimeMinutes),
-		"app.weather.provider":           c.Weather.Provider,
-		"app.weather.api_key":            c.Weather.APIKey,
-		"app.weather.latitude":           strconv.FormatFloat(c.Weather.Location.Latitude, 'g', -1, 64),
-		"app.weather.longitude":          strconv.FormatFloat(c.Weather.Location.Longitude, 'g', -1, 64),
-		"app.weather.rain_threshold_mm":  strconv.FormatFloat(c.Weather.Rain.ThresholdMm, 'g', -1, 64),
-		"app.weather.forecast_days":      strconv.FormatFloat(c.Weather.Rain.ForecastDays, 'g', -1, 64),
-		"app.weather.minimum_celsius":    strconv.FormatFloat(c.Weather.Temperature.MinimumCelsius, 'g', -1, 64),
-		settingsVersionKey:               settingsVersion,
+		"app.initialized":                     strconv.FormatBool(c.Initialized),
+		"app.moisture.enabled":                strconv.FormatBool(c.MoistureEnabled),
+		"app.tasmota.pulse_time_minutes":      strconv.Itoa(c.PulseTimeMinutes),
+		"app.evapotranspiration.enabled":      strconv.FormatBool(c.Evapotranspiration.Enabled),
+		"app.evapotranspiration.days":         strconv.Itoa(c.Evapotranspiration.Days),
+		"app.evapotranspiration.reference_mm": strconv.FormatFloat(c.Evapotranspiration.ReferenceMm, 'g', -1, 64),
+		"app.evapotranspiration.max_percent":  strconv.Itoa(c.Evapotranspiration.MaxPercent),
+		"app.weather.provider":                c.Weather.Provider,
+		"app.weather.api_key":                 c.Weather.APIKey,
+		"app.weather.latitude":                strconv.FormatFloat(c.Weather.Location.Latitude, 'g', -1, 64),
+		"app.weather.longitude":               strconv.FormatFloat(c.Weather.Location.Longitude, 'g', -1, 64),
+		"app.weather.rain_threshold_mm":       strconv.FormatFloat(c.Weather.Rain.ThresholdMm, 'g', -1, 64),
+		"app.weather.forecast_days":           strconv.FormatFloat(c.Weather.Rain.ForecastDays, 'g', -1, 64),
+		"app.weather.minimum_celsius":         strconv.FormatFloat(c.Weather.Temperature.MinimumCelsius, 'g', -1, 64),
+		settingsVersionKey:                    settingsVersion,
 	}
 }
 
@@ -63,7 +72,8 @@ func FromSettings(values map[string]string) (Config, error) {
 	}
 	for _, key := range settingKeys {
 		// Added later; older databases and backups lack them.
-		if key == "app.moisture.enabled" || key == "app.tasmota.pulse_time_minutes" {
+		if key == "app.moisture.enabled" || key == "app.tasmota.pulse_time_minutes" ||
+			strings.HasPrefix(key, "app.evapotranspiration.") {
 			continue
 		}
 		if _, ok := values[key]; !ok {
@@ -98,6 +108,28 @@ func FromSettings(values map[string]string) (Config, error) {
 		if err != nil || !ValidPulseTimeMinutes(float64(cfg.PulseTimeMinutes)) {
 			return Config{}, fmt.Errorf("app.tasmota.pulse_time_minutes: must be 1 to %d", MaxPulseTimeMinutes)
 		}
+	}
+	et := &cfg.Evapotranspiration
+	if value, ok := values["app.evapotranspiration.enabled"]; ok {
+		if et.Enabled, err = strconv.ParseBool(value); err != nil {
+			return Config{}, errors.New("app.evapotranspiration.enabled: invalid boolean")
+		}
+	}
+	if value, ok := values["app.evapotranspiration.days"]; ok {
+		if et.Days, err = strconv.Atoi(value); err != nil {
+			return Config{}, errors.New("app.evapotranspiration.days: invalid integer")
+		}
+	}
+	if et.ReferenceMm, err = number("app.evapotranspiration.reference_mm", DefaultReferenceMm); err != nil {
+		return Config{}, err
+	}
+	if value, ok := values["app.evapotranspiration.max_percent"]; ok {
+		if et.MaxPercent, err = strconv.Atoi(value); err != nil {
+			return Config{}, errors.New("app.evapotranspiration.max_percent: invalid integer")
+		}
+	}
+	if err := et.Validate(); err != nil {
+		return Config{}, fmt.Errorf("app.evapotranspiration: %w", err)
 	}
 	if provider := values["app.weather.provider"]; provider != "" {
 		cfg.Weather.Provider = provider

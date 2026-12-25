@@ -35,7 +35,7 @@ Rueckfall-Anleitung und ihr Stand vor der Stilllegung sind in
 | `internal/logsplit` | `slog`-Handler: JSON auf stdout, ab `ERROR` auf stderr fuer die Severity des Docker-Syslog-Treibers (#95); auch vom Viewer genutzt |
 | `internal/api` | REST-API unter `/api` mit `net/http` und `http.ServeMux` |
 | `internal/control` | Ablaufsteuerung: einziger Ort, der Ventile schaltet; Interlock, Laeufe mit Lauf-ID und eigenem `context.Context`, Einzel- und Globalstopp (BE-01, BE-02) |
-| `internal/irrigation` | Fachlogik: Bewaesserungsentscheidung nach Feuchte (BE-05, E-06), Saisonanpassung (BE-06, E-07), Planung von Sequenzen, Daily-Check und Feuchte-Automatik; startet Sequenzen ueber den Ablaufsteuerer |
+| `internal/irrigation` | Fachlogik: Bewaesserungsentscheidung nach Feuchte (BE-05, E-06), Saisonanpassung (BE-06, E-07) und Wetterfaktor (#115), Planung von Sequenzen, Daily-Check und Feuchte-Automatik; startet Sequenzen ueber den Ablaufsteuerer |
 | `internal/actuator` | Aktoren Loxone (HTTP) und Tasmota (MQTT mit Rueckmeldung) hinter einer Schnittstelle |
 | `internal/mqtt` | Broker-Verbindung mit paho `autopaho` (wie PMSS): Senden, Tasmota-Rueckmeldungen, Feuchte, Befehle, Zonen- und Systemstatus |
 | `internal/scheduler` | Eigener Scheduler (E-02): Wochen- und Tageszeiten sowie Intervalle in einer IANA-Zeitzone (E-08), Sommer-/Winterzeit |
@@ -203,7 +203,8 @@ Sequenz noch Reihenfolge daraus ablesen oder selbst IDs zusammenbauen. Der Snaps
 `trigger_source`, `started_at` (Annahme inklusive Vorbereitung),
 `finished_at` (bis zum Ende `null`), `state`, `steps` sowie
 `current_zone_id`/`current_step` (nullbasierter Index; ohne laufenden Schritt
-`null`, auch in Pausen). Zeiten sind RFC3339. Die aktuelle Zone bezeichnet
+`null`, auch in Pausen). Bei angepassten Dauern nennt `factor` den Wert und
+seine Quelle (Abschnitt "Wetterfaktor"). Zeiten sind RFC3339. Die aktuelle Zone bezeichnet
 den bearbeiteten Schritt, nicht einen bestaetigten Ventilzustand.
 
 | Zustand | Bedeutung |
@@ -548,7 +549,9 @@ aktuellen Monats in `IRRIGATION_TIMEZONE`, kaufmaennisch gerundet. Bei einem
 Faktor unter 10 % (also auch 0 %) oder einer Dauer unter 2 Minuten wird die
 Zone uebersprungen; der Grund steht im Log und im Laufstatus. Manuelle
 Einzelstarts bleiben unangepasst. Uebersprungene Schritte bleiben in der
-Reihenfolge des Laufs und bekommen keine Pause.
+Reihenfolge des Laufs und bekommen keine Pause. Ist der Wetterfaktor
+eingeschaltet, ersetzt er den Monatsfaktor, ausser bei der
+Feuchte-Automatik (Abschnitt "Wetterfaktor").
 
 **Feuchte (BE-05).** `GET /api/zones` und `GET /api/zones/{id}` liefern
 zusaetzlich `moisture_updated_at` und `moisture_status`:
@@ -773,6 +776,76 @@ Tests: `internal/store` (`TestPause`), `internal/irrigation`
 Zeitumstellung), `cmd/irrigationd` (`TestPauseStatus`); Konformitaet:
 `TestPause` (Node: Abweichung `PAUSE`, 404).
 
+### Wetterfaktor (#115)
+
+Passt die Dauer an den Wasserbedarf der letzten Tage an, statt nur an den
+Monat. Standardmaessig ausgeschaltet.
+
+```text
+Faktor = (Verdunstung - Regen) / (Referenzwert x Tage)
+```
+
+Verdunstung (FAO-Referenzverdunstung ET0) und Regen sind die Summen der
+stuendlichen Werte von Open-Meteo ueber die letzten `Tage x 24` Stunden bis
+zur letzten vollen Stunde vor dem Start. Erst danach wird auf 0 % bis zur
+Obergrenze begrenzt, damit ein Starkregen auf den ganzen Zeitraum wirkt, und
+auf ganze Prozent gerundet.
+Beispiel mit 3 Tagen und Referenz 5 mm: 12 mm Verdunstung und 3 mm Regen
+ergeben (12 - 3) / 15 = 60 %.
+
+| Einstellung (`evapotranspiration` in `GET/POST /api/settings/config`) | Schluessel | Bereich | Standard |
+|---|---|---|---|
+| `enabled` | `app.evapotranspiration.enabled` | `true`/`false` | `false` |
+| `days`, Zeitraum | `app.evapotranspiration.days` | 1 bis 7 | 3 |
+| `referenceMm`, Verdunstung pro Tag, fuer die die Basisdauern gelten | `app.evapotranspiration.reference_mm` | 0,5 bis 15 | 5 |
+| `maxPercent`, Obergrenze | `app.evapotranspiration.max_percent` | 100 bis 200 | 150 |
+
+Beim Speichern sind alle vier Felder Pflicht.
+
+| Aufruf | Wirkung |
+|---|---|
+| `GET /api/weather/irrigation-factor` | aktueller Faktor mit Quelle (`season`, `weather`), Rueckfallgrund, Saisonfaktor und Bilanz; die Bilanz auch bei ausgeschaltetem Wetterfaktor. Ruft keine Wetterdaten ab |
+| `GET /api/weather/reference-evapotranspiration` | Vorschlag fuer den Referenzwert: mittlere Verdunstung von Juni bis August der letzten fuenf abgeschlossenen Sommer aus `archive-api.open-meteo.com`, fuer den gespeicherten Standort oder `latitude`/`longitude`. Speichert nichts; `502`, wenn das Archiv nicht antwortet |
+
+Festlegungen (vom Product Owner am 2026-12-25 angenommen):
+
+1. **Ersetzt den Saisonfaktor** bei Sequenzen (auch manuell gestartet),
+   Zeitplaenen und Daily-Check. Ein Monat mit 0 % (unter 10 %) bleibt
+   gesperrt. Manuelle Einzelstarts bleiben unangepasst.
+2. **Feuchte-Automatik** behaelt den Saisonfaktor, weil die Messung Regen und
+   Verdunstung schon enthaelt.
+3. **Zeitraum:** Er sollte mindestens so lang sein wie die groesste Pause
+   zwischen zwei Laeufen. Was frueher war, zaehlt nicht; ein ausgefallener
+   Lauf wird nicht nachgeholt.
+4. **Rueckfall:** Ohne Wetterfaktor gilt der Saisonfaktor, mit sichtbarem
+   Hinweis im Dashboard, im Lauf (`factor.fallback`) und im Log.
+5. **Kein Pflanzenfaktor:** Unterschiede zwischen Pflanzen stecken in der
+   Basisdauer der Zone.
+
+| Rueckfallgrund | Bedeutung |
+|---|---|
+| `provider` | Der Wetteranbieter liefert keine Verdunstung (OpenWeatherMap) |
+| `no_data` | Seit dem Start gab es noch kein erfolgreiches Wetter-Update |
+| `stale_data` | Das letzte erfolgreiche Update ist zwei Stunden oder laenger her |
+| `incomplete` | Im Zeitraum fehlen Werte |
+
+Mindestfaktor (10 %) und Mindestdauer (2 Minuten) gelten wie beim
+Saisonfaktor; der Grund heisst dann `Wetterfaktor zu niedrig (x%)`. Bei
+Tasmota-Zonen verlaengert der Wetterfaktor hoechstens bis zum Sollwert
+`app.tasmota.pulse_time_minutes` (oder bis zur laengeren Basisdauer), weil
+das Geraet das Ventil danach selbst schliesst.
+
+Grenzen: Regen und Verdunstung sind Modellwerte fuer den Standort, keine
+Messung im Garten; ein oertliches Gewitter kann fehlen. Die Wetterregeln
+(Regenprognose, Temperatur), Pause und Wintersperre gelten unveraendert.
+
+Es gibt keine neue Migration, aber neue Einstellungsschluessel: Ein aelteres
+Go-Backend startet mit dieser Datenbank nicht mehr und lehnt neue Backups ab.
+
+Tests: `internal/weather` (`balance_test.go`), `internal/irrigation`
+(`factor_test.go`), `internal/api` (`evapotranspiration_test.go`);
+Konformitaet: `TestWeatherFactor` (Node: Abweichung `WEATHER-FACTOR`, 404).
+
 ### Regenwahrscheinlichkeiten im Detail (BE-09)
 
 `forecast.daily` bleibt fuer Bestandsclients ein Zahlenarray mit der
@@ -889,7 +962,9 @@ Status unter Wintersperre) und die API-Konformitaetstests
 `GET /api/weather/status`, `GET /api/weather/current`,
 `GET /api/weather/forecast`, `GET /api/weather/forecast-hourly`,
 `GET /api/weather/complete`, `POST /api/weather/test`,
-`POST /api/weather/refresh`, `POST /api/weather/clear-cache`.
+`POST /api/weather/refresh`, `POST /api/weather/clear-cache`,
+`GET /api/weather/irrigation-factor`,
+`GET /api/weather/reference-evapotranspiration` (beide #115).
 
 ## Restliche Routen (Schritt 7)
 
@@ -1030,6 +1105,7 @@ der Zonen und der aktivierten Zonen je Steuerungsart, `mqtt_required` und
 | `GET /api/scheduler/timezones` | nicht vorhanden (404) | effektive IANA-Zeitzonen von Wochenzeitplaenen und Daily-Check (BE-10) |
 | Laufstatus `GET /api/runs`, `/api/runs/{id}` | nicht vorhanden (404); Sequenz- und Zeitplanstart ohne Lauf-ID | aktive Laeufe und Historie in SQLite (30 Tage, hoechstens 500 Abschluesse), `run_id` in Startantworten, beim Neustart `interrupted` (BE-11) |
 | `GET /api/weather/status` | kein Grund: Regen, Temperatur, ungueltige Regeln und fehlende/veraltete Daten nicht unterscheidbar | zusaetzlich `restriction` mit `reason`, Werten, Schwellen, `staleAfter` und `outageGraceMinutes` (BE-12) |
+| Bewaesserungsdauer | nur Saisonfaktor des Monats | auf Wunsch Wetterfaktor aus Verdunstung und Regen; `GET /api/weather/irrigation-factor`, `GET /api/weather/reference-evapotranspiration`, `evapotranspiration` in der Konfiguration, `factor` im Laufstatus (#115) |
 
 Beibehalten wird auch, dass das Speichern eines Saisonfaktors dessen
 Beschreibung leert.

@@ -279,6 +279,7 @@ func (s *server) publicConfig(c appconfig.Config) map[string]any {
 	}
 	out["moisture"] = map[string]any{"enabled": c.MoistureEnabled}
 	out["tasmota"] = map[string]any{"pulseTimeMinutes": c.PulseTimeMinutes}
+	out["evapotranspiration"] = c.Evapotranspiration
 	return out
 }
 
@@ -326,10 +327,19 @@ func (s *server) postSettingsConfig(w http.ResponseWriter, r *http.Request) {
 		}
 		pulseTime = int(minutes)
 	}
+	var et *appconfig.Evapotranspiration
+	if raw, present := body["evapotranspiration"]; present {
+		e, err := parseEvapotranspiration(raw)
+		if err != nil {
+			failure(w, http.StatusBadRequest, "evapotranspiration: "+err.Error())
+			return
+		}
+		et = &e
+	}
 	// Saving only these options does not complete the setup.
 	optionsOnly := len(body) > 0
 	for key := range body {
-		optionsOnly = optionsOnly && (key == "moisture" || key == "tasmota")
+		optionsOnly = optionsOnly && (key == "moisture" || key == "tasmota" || key == "evapotranspiration")
 	}
 	var zones []store.ZoneName
 	if list, ok := body["zones"].([]any); ok {
@@ -357,6 +367,9 @@ func (s *server) postSettingsConfig(w http.ResponseWriter, r *http.Request) {
 		}
 		if pulseTime != 0 {
 			c.PulseTimeMinutes = pulseTime
+		}
+		if et != nil {
+			c.Evapotranspiration = *et
 		}
 		if !optionsOnly {
 			c.Initialized = true

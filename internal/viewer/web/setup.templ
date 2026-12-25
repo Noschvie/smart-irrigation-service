@@ -119,6 +119,18 @@ templ SetupPage(meta PageMeta, initial map[string]json.RawMessage) {
 			data-moisture-invalid={ i18n.Text(ctx, "setup.moisture_invalid") }
 			data-pulse-time={ i18n.Text(ctx, "setup.pulse_time") }
 			data-pulse-time-invalid={ i18n.Text(ctx, "setup.pulse_time_invalid") }
+			data-et-enabled={ i18n.Text(ctx, "setup.et_enabled") }
+			data-et-days={ i18n.Text(ctx, "setup.et_days") }
+			data-et-reference={ i18n.Text(ctx, "setup.et_reference") }
+			data-et-max={ i18n.Text(ctx, "setup.et_max") }
+			data-et-invalid={ i18n.Text(ctx, "setup.et_invalid") }
+			data-et-current={ i18n.Text(ctx, "setup.et_current") }
+			data-et-unavailable={ i18n.Text(ctx, "setup.et_unavailable") }
+			data-et-suggested={ i18n.Text(ctx, "setup.et_suggested") }
+			data-et-reason-provider={ i18n.Text(ctx, "dashboard.factor_reason_provider") }
+			data-et-reason-no-data={ i18n.Text(ctx, "dashboard.factor_reason_no_data") }
+			data-et-reason-stale-data={ i18n.Text(ctx, "dashboard.factor_reason_stale_data") }
+			data-et-reason-incomplete={ i18n.Text(ctx, "dashboard.factor_reason_incomplete") }
 			data-connection-ok={ i18n.Text(ctx, "setup.connection_ok") }
 			data-export-saved={ i18n.Text(ctx, "setup.export_saved") }
 		>
@@ -190,6 +202,17 @@ templ SetupPage(meta PageMeta, initial map[string]json.RawMessage) {
 					<p class="field-hint">{ i18n.Text(ctx, "setup.seasonal_note") }</p>
 					<form data-seasonal-form class="setup-grid"></form>
 					<button class="button button-primary" type="button" data-seasonal-save>{ i18n.Text(ctx, "setup.save") }</button>
+				</section>
+				<section class="panel">
+					<h2>{ i18n.Text(ctx, "setup.et_title") }</h2>
+					<p class="field-hint">{ i18n.Text(ctx, "setup.et_hint") }</p>
+					<form data-et-form class="setup-grid"></form>
+					<p class="field-hint">{ i18n.Text(ctx, "setup.et_days_hint") }</p>
+					<p data-et-status role="status"></p>
+					<div class="button-row">
+						<button class="button button-secondary" type="button" data-et-suggest>{ i18n.Text(ctx, "setup.et_suggest") }</button>
+						<button class="button button-primary" type="button" data-et-save>{ i18n.Text(ctx, "setup.save") }</button>
+					</div>
 				</section>
 				<section class="panel">
 					<h2>{ i18n.Text(ctx, "setup.daily") }</h2>

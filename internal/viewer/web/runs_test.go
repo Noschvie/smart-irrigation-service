@@ -6,6 +6,7 @@ package web
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io/fs"
 	"net/http"
@@ -252,6 +253,7 @@ func TestRunReasonsExistInTheBackend(t *testing.T) {
 	for format, example := range map[string][2]string{
 		`"Globalstopp (" + t.Source + ")"`:          {"Globalstopp (web_ui_stop_all)", "Global stop"},
 		`"Zone %d gestoppt"`:                        {"", ""}, // RunsView.reason
+		`"Wetterfaktor zu niedrig (%s%%)"`:          {"Wetterfaktor zu niedrig (0%)", "No demand by evapotranspiration and rain (0 %)"},
 		`"Saisonaler Faktor zu niedrig (%s%%)"`:     {"Saisonaler Faktor zu niedrig (5%)", "Seasonal factor too low (5 %)"},
 		`"Dauer zu kurz (%d Min < %d Min)"`:         {"Dauer zu kurz (1 Min < 2 Min)", "Adjusted duration too short (1 min, at least 2 min)"},
 		`"Feuchtigkeit %d%% über Schwellwert %d%%"`: {"Feuchtigkeit 60% über Schwellwert 40%", "Moisture 60 % above threshold 40 %"},
@@ -274,5 +276,23 @@ func TestRunReasonsExistInTheBackend(t *testing.T) {
 	}
 	if got := reasonText(ctx, "unbekannt"); got != "unbekannt" {
 		t.Errorf("unknown text = %q", got)
+	}
+}
+
+func TestRunFactorText(t *testing.T) {
+	ctx := i18n.WithLang(context.Background(), i18n.English)
+	for answer, want := range map[string]string{
+		`{}`: "",
+		`{"factor":{"value":0.834,"source":"weather"}}`:                      "Duration factor: 83 % by evapotranspiration and rain",
+		`{"factor":{"value":0.9,"source":"season"}}`:                         "Duration factor: 90 % by season",
+		`{"factor":{"value":0.9,"source":"season","fallback":"stale_data"}}`: "Duration factor: 90 % by season, weather factor not available. The weather data are stale.",
+	} {
+		var run Run
+		if err := json.Unmarshal([]byte(answer), &run); err != nil {
+			t.Fatal(err)
+		}
+		if got := run.factor(ctx); got != want {
+			t.Errorf("%s: %q, want %q", answer, got, want)
+		}
 	}
 }

@@ -247,11 +247,27 @@ type weatherStatus struct {
 	} `json:"restriction"`
 }
 
+// irrigationFactor is what the viewer reads of
+// GET /api/weather/irrigation-factor (#115).
+type irrigationFactor struct {
+	Enabled    flag             `json:"enabled"`
+	Percentage lenient[float64] `json:"percentage"`
+	Source     lenient[string]  `json:"source"`
+	Fallback   lenient[string]  `json:"fallback"`
+	Balance    struct {
+		Days                 lenient[float64] `json:"days"`
+		ReferenceMm          lenient[float64] `json:"referenceMm"`
+		EvapotranspirationMm lenient[float64] `json:"evapotranspirationMm"`
+		RainMm               lenient[float64] `json:"rainMm"`
+	} `json:"balance"`
+}
+
 // WeatherView is the weather section of the dashboard.
 type WeatherView struct {
 	State  ViewState
 	Data   weatherData
 	Status weatherStatus
+	Factor irrigationFactor
 	Rain   rainConfig
 	Loc    *time.Location
 }
@@ -352,6 +368,28 @@ func (v WeatherView) ruleText(ctx context.Context) string {
 		return text(ctx, "weather_stale", formatDateTime(i18n.From(ctx), rule.StaleAfter.V, v.Loc))
 	}
 	return text(ctx, "weather_unknown")
+}
+
+// factorText explains how the irrigation factor came about (O-58).
+func (v WeatherView) factorText(ctx context.Context) string {
+	f := v.Factor
+	switch {
+	case f.Source.V == "weather":
+		return text(ctx, "factor_weather", v.value(ctx, f.Balance.EvapotranspirationMm, " mm"), v.value(ctx, f.Balance.RainMm, " mm"),
+			v.value(ctx, f.Balance.Days, ""), v.value(ctx, f.Balance.ReferenceMm, " mm"))
+	case f.Fallback.V != "":
+		return text(ctx, "factor_fallback") + " " + factorReason(ctx, f.Fallback.V)
+	}
+	return text(ctx, "factor_locked")
+}
+
+// factorReason says why the weather factor is not available.
+func factorReason(ctx context.Context, reason string) string {
+	switch reason {
+	case "provider", "no_data", "stale_data", "incomplete":
+		return text(ctx, "factor_reason_"+reason)
+	}
+	return reason
 }
 
 // forecastHours is the number of hourly values shown.

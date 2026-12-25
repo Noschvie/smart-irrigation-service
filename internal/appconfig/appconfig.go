@@ -33,6 +33,16 @@ const (
 	// longest time a device can hold (64800 s).
 	DefaultPulseTimeMinutes = 15
 	MaxPulseTimeMinutes     = 1080
+
+	// Evapotranspiration (#115).
+	DefaultEvapotranspirationDays = 3
+	MaxEvapotranspirationDays     = 7
+	DefaultReferenceMm            = 5
+	MinReferenceMm                = 0.5
+	MaxReferenceMm                = 15
+	DefaultMaxPercent             = 150
+	LowestMaxPercent              = 100
+	HighestMaxPercent             = 200
 )
 
 // Loxone is the access to the Loxone Miniserver.
@@ -86,15 +96,39 @@ type MQTT struct {
 	BaseTopic string `json:"baseTopic"`
 }
 
+// Evapotranspiration configures the weather factor of the durations (#115):
+// evapotranspiration minus rain of the last Days times 24 hours, related to
+// ReferenceMm per day. Enabled, it replaces the seasonal factor.
+type Evapotranspiration struct {
+	Enabled     bool    `json:"enabled"`
+	Days        int     `json:"days"`
+	ReferenceMm float64 `json:"referenceMm"`
+	MaxPercent  int     `json:"maxPercent"`
+}
+
+// Validate checks the allowed ranges.
+func (e Evapotranspiration) Validate() error {
+	switch {
+	case e.Days < 1 || e.Days > MaxEvapotranspirationDays:
+		return fmt.Errorf("days muss eine ganze Zahl von 1 bis %d sein", MaxEvapotranspirationDays)
+	case !(e.ReferenceMm >= MinReferenceMm && e.ReferenceMm <= MaxReferenceMm):
+		return fmt.Errorf("referenceMm muss zwischen %v und %v liegen", MinReferenceMm, MaxReferenceMm)
+	case e.MaxPercent < LowestMaxPercent || e.MaxPercent > HighestMaxPercent:
+		return fmt.Errorf("maxPercent muss eine ganze Zahl von %d bis %d sein", LowestMaxPercent, HighestMaxPercent)
+	}
+	return nil
+}
+
 // Config is the application and runtime configuration.
 type Config struct {
 	Initialized     bool
 	MoistureEnabled bool
 	// PulseTimeMinutes is the PulseTime the Tasmota relays should be set to.
-	PulseTimeMinutes int
-	Loxone           Loxone
-	Weather          Weather
-	MQTT             MQTT
+	PulseTimeMinutes   int
+	Evapotranspiration Evapotranspiration
+	Loxone             Loxone
+	Weather            Weather
+	MQTT               MQTT
 	// Extra keeps other top-level keys of the file (e.g. setup_complete)
 	// unchanged.
 	Extra map[string]json.RawMessage
@@ -105,8 +139,10 @@ func Default() Config {
 	return Config{
 		MoistureEnabled:  true,
 		PulseTimeMinutes: DefaultPulseTimeMinutes,
-		Weather:          NormalizeWeather(nil),
-		MQTT:             MQTT{BaseTopic: DefaultBaseTopic},
+		Evapotranspiration: Evapotranspiration{Days: DefaultEvapotranspirationDays,
+			ReferenceMm: DefaultReferenceMm, MaxPercent: DefaultMaxPercent},
+		Weather: NormalizeWeather(nil),
+		MQTT:    MQTT{BaseTopic: DefaultBaseTopic},
 	}
 }
 

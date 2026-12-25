@@ -23,6 +23,7 @@ import (
 // backend trusts the generated CA (NODE_EXTRA_CA_CERTS, SSL_CERT_FILE).
 var weatherHosts = []string{
 	"api.open-meteo.com",
+	"archive-api.open-meteo.com",
 	"nominatim.openstreetmap.org",
 	"api.openweathermap.org",
 }

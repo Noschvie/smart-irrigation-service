@@ -30,6 +30,17 @@ number from 1 to 1080, without changing the other settings. The backend reads
 the devices daily at 3 a.m. and after a start and logs deviations; it never
 changes them (see `BACKEND.md`, "Tasmota `PulseTime` pruefen").
 
+### Weather factor
+
+`GET /settings/config` returns `evapotranspiration` with `enabled` (default
+`false`), `days` (1 to 7, default `3`), `referenceMm` (0.5 to 15, default `5`)
+and `maxPercent` (100 to 200, default `150`). `POST /settings/config` accepts
+the object with all four fields without changing the other settings. When
+enabled, evapotranspiration minus rain of the last days replaces the seasonal
+factor for sequences, schedules and the daily check; months below 10 % stay
+locked and the seasonal factor remains the fallback (see `BACKEND.md`,
+"Wetterfaktor"). Runs report the factor used as `factor`.
+
 ### Zone Management
 - `POST /zones/:id/start` - Start zone
 - `POST /zones/:id/stop` - Stop zone
@@ -48,6 +59,8 @@ changes them (see `BACKEND.md`, "Tasmota `PulseTime` pruefen").
 - `GET /weather/complete` - Complete weather data
 - `POST /weather/refresh` - Manually update weather
 - `POST /weather/clear-cache` - Clear cache
+- `GET /weather/irrigation-factor` - Factor that currently scales the durations, with the water balance (Go backend)
+- `GET /weather/reference-evapotranspiration` - Suggested reference value, June to August of the last five summers (Go backend)
 
 `GET /weather/status` reports `healthy`, `degraded`, `unavailable`, or `suspended`, the last successful update, outage duration, and whether automatic irrigation is allowed. Automatic watering uses cached valid data during outages shorter than two hours; after two hours without a successful update, it is suspended. Manual watering is not subject to rain or temperature restrictions. The Go backend additionally returns `restriction` with a stable `reason` (`none`, `rain`, `temperature`, `setup_incomplete`, `no_data`, `stale_data`, `invalid_settings`, `invalid_data`), the checked values, the configured thresholds, `staleAfter` and `outageGraceMinutes` (BE-12). It covers the weather rules only; the winter mode is reported separately by `GET /settings/winter-mode`.
 

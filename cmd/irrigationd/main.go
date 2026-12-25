@@ -214,7 +214,12 @@ func serve(ctx context.Context, getenv func(string) string, stdout, stderr io.Wr
 	wx.Location = cfg.Timezone
 	wx.Logger = logger.With("component", "weather")
 	irr := &irrigation.Service{Store: db, Runner: ctl, Location: cfg.Timezone, Logger: logger.With("component", "automation"),
-		Weather: wx, Results: mq, MoistureEnabled: moistureEnabled}
+		Weather: wx, Results: mq, MoistureEnabled: moistureEnabled,
+		WeatherFactor: func() (appconfig.Evapotranspiration, weather.Balance) {
+			et := appCfg.Get().Evapotranspiration
+			return et, wx.Balance(et)
+		},
+		PulseTime: func() time.Duration { return time.Duration(appCfg.Get().PulseTimeMinutes) * time.Minute }}
 	sched := scheduler.New(nil, logger.With("component", "scheduler"))
 	auto := &automations{sched: sched, db: db, irr: irr, wx: wx, pulse: pulse, loc: cfg.Timezone, log: logger.With("component", "scheduler")}
 	auto.start(ctx)

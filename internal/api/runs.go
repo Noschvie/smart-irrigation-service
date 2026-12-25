@@ -23,6 +23,13 @@ type runStepView struct {
 	Error           string            `json:"error,omitempty"`
 }
 
+// runFactorView is the factor that scaled the durations (#115).
+type runFactorView struct {
+	Value    float64 `json:"value"`
+	Source   string  `json:"source"`
+	Fallback string  `json:"fallback,omitempty"`
+}
+
 type runView struct {
 	ID              string           `json:"id"`
 	Kind            control.Kind     `json:"kind"`
@@ -36,6 +43,7 @@ type runView struct {
 	CurrentStep     *int             `json:"current_step"`
 	DeviceConfirmed bool             `json:"device_confirmed"`
 	Reason          string           `json:"reason,omitempty"`
+	Factor          *runFactorView   `json:"factor,omitempty"`
 	Steps           []runStepView    `json:"steps"`
 	Result          json.RawMessage  `json:"result,omitempty"`
 }
@@ -48,6 +56,9 @@ func viewRun(st control.RunStatus) runView {
 	}
 	if string(st.Result) != "null" {
 		v.Result = st.Result
+	}
+	if st.Factor != nil {
+		v.Factor = &runFactorView{st.Factor.Value, st.Factor.Source, st.Factor.Fallback}
 	}
 	if !st.FinishedAt.IsZero() {
 		v.FinishedAt = &st.FinishedAt

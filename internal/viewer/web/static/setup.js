@@ -171,8 +171,22 @@ const SetupModel = (() => {
 		return { body: { tasmota: { pulseTimeMinutes: minutes } } };
 	}
 
+	// evapotranspirationPayload are the settings of the weather factor (O-58).
+	function evapotranspirationPayload({ enabled, days, referenceMm, maxPercent }) {
+		const body = { enabled: Boolean(enabled), days: Number(days), referenceMm: Number(referenceMm), maxPercent: Number(maxPercent) };
+		const valid = finite(days) && Number.isInteger(body.days) && body.days >= 1 && body.days <= 7 &&
+			finite(referenceMm) && body.referenceMm >= 0.5 && body.referenceMm <= 15 &&
+			finite(maxPercent) && Number.isInteger(body.maxPercent) && body.maxPercent >= 100 && body.maxPercent <= 200;
+		return valid ? { body: { evapotranspiration: body } } : { error: "evapotranspiration" };
+	}
+
+	// fill replaces {name} in a translated text.
+	function fill(text, values) {
+		return String(text).replace(/\{(\w+)\}/g, (match, name) => name in values ? String(values[name]) : match);
+	}
+
 	return {
-		weatherPayload, zoneNamesPayload, defaultDuration, zoneCreatePayload, controlPayload, deviceTestPayload, zoneRunning, tabFromHash, updateControl, backendMessageKey, suggestedOutput,
+		evapotranspirationPayload, fill, weatherPayload, zoneNamesPayload, defaultDuration, zoneCreatePayload, controlPayload, deviceTestPayload, zoneRunning, tabFromHash, updateControl, backendMessageKey, suggestedOutput,
 		seasonalPayload, seasonalPercent, dailyCheckPayload, moisturePayload, pulseTimePayload,
 	};
 })();
@@ -842,6 +856,58 @@ function initSetupPage() {
 		});
 	}
 
+	// --- weather factor (O-58) ---
+
+	const etForm = $("[data-et-form]");
+	const etSaveButton = $("[data-et-save]");
+	const etSuggestButton = $("[data-et-suggest]");
+	const etStatus = $("[data-et-status]");
+	const number = value => Number(value).toLocaleString(document.documentElement.lang || undefined, { maximumFractionDigits: 1 });
+
+	function renderEvapotranspiration(config) {
+		const et = config.evapotranspiration || {};
+		etForm.replaceChildren();
+		checkboxField(etForm, "et_enabled", t("etEnabled"), Boolean(et.enabled));
+		inputField(etForm, "et_days", t("etDays"), "number", et.days ?? 3, { min: "1", max: "7", step: "1", required: "" });
+		inputField(etForm, "et_reference", t("etReference"), "number", et.referenceMm ?? 5, { min: "0.5", max: "15", step: "0.1", required: "" });
+		inputField(etForm, "et_max", t("etMax"), "number", et.maxPercent ?? 150, { min: "100", max: "200", step: "1", required: "" });
+	}
+
+	// The current value is only information: without it the settings stay
+	// usable.
+	async function loadFactor() {
+		try {
+			const { balance } = await request("/api/weather/irrigation-factor");
+			const reasons = { provider: "etReasonProvider", no_data: "etReasonNoData", stale_data: "etReasonStaleData", incomplete: "etReasonIncomplete" };
+			etStatus.textContent = balance.available
+				? SetupModel.fill(t("etCurrent"), { percent: Math.round(balance.factor * 100), et: number(balance.evapotranspirationMm), rain: number(balance.rainMm), days: balance.days })
+				: `${t("etUnavailable")} ${t(reasons[balance.reason]) || ""}`;
+		} catch { etStatus.textContent = t("etUnavailable"); }
+	}
+
+	async function saveEvapotranspiration() {
+		const value = name => etForm.elements.namedItem(name)?.value ?? "";
+		const result = SetupModel.evapotranspirationPayload({
+			enabled: etForm.elements.namedItem("et_enabled")?.checked,
+			days: value("et_days"), referenceMm: value("et_reference"), maxPercent: value("et_max"),
+		});
+		if (result.error) { notify(t("etInvalid"), true); return; }
+		await action(etSaveButton, async () => {
+			await request("/api/settings/config", json(result.body));
+			notify(t("saveOk"));
+			await loadFactor();
+		});
+	}
+
+	// The suggestion is for the saved location and only fills the field.
+	async function suggestReference() {
+		await action(etSuggestButton, async () => {
+			const data = await request("/api/weather/reference-evapotranspiration");
+			etForm.elements.namedItem("et_reference").value = String(data.referenceMm);
+			notify(SetupModel.fill(t("etSuggested"), { mm: number(data.referenceMm), from: data.fromYear, to: data.toYear }));
+		});
+	}
+
 	async function load() {
 		try {
 			const [config, sequences, winter, daily, seasonal, mqtt] = await Promise.all([
@@ -855,6 +921,8 @@ function initSetupPage() {
 			state.sequences = Array.isArray(sequences) ? sequences : [];
 			renderWeather(config);
 			renderPulseTime(config);
+			renderEvapotranspiration(config);
+			loadFactor();
 			$("[data-loxone-host]").textContent = `${t("host")}: ${config.loxone?.host || t("notConfigured")}`;
 			winterCheckbox.checked = Boolean(winter.enabled);
 			renderSeasonal(seasonal);
@@ -910,6 +978,9 @@ function initSetupPage() {
 		});
 	});
 	seasonalSaveButton.addEventListener("click", saveSeasonal);
+	etSaveButton.addEventListener("click", saveEvapotranspiration);
+	etSuggestButton.addEventListener("click", suggestReference);
+	etForm.addEventListener("submit", event => { event.preventDefault(); saveEvapotranspiration(); });
 	dailySaveButton.addEventListener("click", saveDaily);
 	$("[data-loxone-test]").addEventListener("click", event => action(event.currentTarget, async () => {
 		await request("/api/setup/test-connection", { method: "POST", headers: { "X-CSRF-Token": csrf } });

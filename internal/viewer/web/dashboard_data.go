@@ -110,6 +110,8 @@ func (h *handler) loadWeather(ctx context.Context, wait time.Duration) WeatherVi
 		defer cancelStatus()
 		err = h.readBackend(statusCtx, "/api/weather/status", &view.Status)
 		h.logBackend("weather status", err)
+		err = h.readBackend(statusCtx, "/api/weather/irrigation-factor", &view.Factor)
+		h.logBackend("irrigation factor", err)
 	})
 	wg.Go(func() {
 		configCtx, cancel := context.WithTimeout(ctx, min(wait, dashboardConfigTimeout))
