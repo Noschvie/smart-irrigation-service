@@ -27,6 +27,7 @@ import (
 	"github.com/Noschvie/smart-irrigation-service/internal/control"
 	"github.com/Noschvie/smart-irrigation-service/internal/irrigation"
 	"github.com/Noschvie/smart-irrigation-service/internal/logbuf"
+	"github.com/Noschvie/smart-irrigation-service/internal/notify"
 	"github.com/Noschvie/smart-irrigation-service/internal/store"
 	"github.com/Noschvie/smart-irrigation-service/internal/weather"
 )
@@ -110,6 +111,8 @@ type Options struct {
 	// Loxone checks the Miniserver access (POST /api/setup/test-connection);
 	// nil: built from Config.
 	Loxone *actuator.Loxone
+	// Notifier sends the test notification; nil: notifications are off.
+	Notifier *notify.Notifier
 	// ExportDir receives the files of POST /api/backup/export.
 	ExportDir string
 	// DatabaseReset serves POST /api/database/reset; off it answers 404 as
@@ -188,6 +191,7 @@ func (s *server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/zones/control-stats", s.zoneControlStats)
 	mux.HandleFunc("POST /api/setup/test-connection", s.setupTestConnection)
 
+	mux.HandleFunc("POST /api/notifications/test", s.notificationTest)
 	mux.HandleFunc("GET /api/settings/config", s.getSettingsConfig)
 	mux.HandleFunc("POST /api/settings/config", s.postSettingsConfig)
 	mux.HandleFunc("GET /api/settings/winter-mode", s.getWinterMode)

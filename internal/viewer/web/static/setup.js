@@ -164,6 +164,8 @@ const SetupModel = (() => {
 		return { body: { [key]: number } };
 	}
 
+	const notificationEvents = ["valveFailure", "weatherOutage", "runInterrupted", "dailyCheck"];
+
 	// pulseTimePayload is the expected PulseTime of the Tasmota relays (O-54).
 	function pulseTimePayload(value) {
 		const minutes = Number(value);
@@ -171,8 +173,15 @@ const SetupModel = (() => {
 		return { body: { tasmota: { pulseTimeMinutes: minutes } } };
 	}
 
+	// notificationsPayload selects the events sent through Apprise (O-57).
+	function notificationsPayload(values) {
+		const notifications = {};
+		for (const event of notificationEvents) notifications[event] = Boolean(values[event]);
+		return { body: { notifications } };
+	}
+
 	return {
-		weatherPayload, zoneNamesPayload, defaultDuration, zoneCreatePayload, controlPayload, deviceTestPayload, zoneRunning, tabFromHash, updateControl, backendMessageKey, suggestedOutput,
+		notificationEvents, notificationsPayload, weatherPayload, zoneNamesPayload, defaultDuration, zoneCreatePayload, controlPayload, deviceTestPayload, zoneRunning, tabFromHash, updateControl, backendMessageKey, suggestedOutput,
 		seasonalPayload, seasonalPercent, dailyCheckPayload, moisturePayload, pulseTimePayload,
 	};
 })();
@@ -842,6 +851,32 @@ function initSetupPage() {
 		});
 	}
 
+	// --- Notifications (O-57) ---
+
+	const notificationsForm = $("[data-notifications-form]");
+	const notificationsSaveButton = $("[data-notifications-save]");
+	const notificationsTestButton = $("[data-notifications-test]");
+
+	function renderNotifications(config) {
+		const settings = config.notifications;
+		$("[data-notifications-status]").textContent = t(settings?.configured ? "notificationsOn" : "notificationsOff");
+		for (const event of SetupModel.notificationEvents) {
+			const input = notificationsForm.elements[event];
+			input.checked = Boolean(settings?.[event]);
+			input.disabled = !settings;
+		}
+		notificationsSaveButton.disabled = !settings;
+		notificationsTestButton.disabled = !settings?.configured;
+	}
+
+	async function saveNotifications() {
+		const values = Object.fromEntries(SetupModel.notificationEvents.map(event => [event, notificationsForm.elements[event].checked]));
+		await action(notificationsSaveButton, async () => {
+			await request("/api/settings/config", json(SetupModel.notificationsPayload(values).body));
+			notify(t("saveOk"));
+		});
+	}
+
 	async function load() {
 		try {
 			const [config, sequences, winter, daily, seasonal, mqtt] = await Promise.all([
@@ -855,6 +890,7 @@ function initSetupPage() {
 			state.sequences = Array.isArray(sequences) ? sequences : [];
 			renderWeather(config);
 			renderPulseTime(config);
+			renderNotifications(config);
 			$("[data-loxone-host]").textContent = `${t("host")}: ${config.loxone?.host || t("notConfigured")}`;
 			winterCheckbox.checked = Boolean(winter.enabled);
 			renderSeasonal(seasonal);
@@ -888,6 +924,12 @@ function initSetupPage() {
 	weatherSaveButton.addEventListener("click", saveWeather);
 	pulseTimeSaveButton.addEventListener("click", savePulseTime);
 	pulseTimeForm.addEventListener("submit", event => { event.preventDefault(); savePulseTime(); });
+	notificationsSaveButton.addEventListener("click", saveNotifications);
+	notificationsForm.addEventListener("submit", event => { event.preventDefault(); saveNotifications(); });
+	notificationsTestButton.addEventListener("click", event => action(event.currentTarget, async () => {
+		await request("/api/notifications/test", { method: "POST", headers: { "X-CSRF-Token": csrf } });
+		notify(t("notificationsTestOk"));
+	}));
 	zoneNamesSaveButton.addEventListener("click", saveZoneNames);
 	$("[data-add-zone]").addEventListener("click", () => {
 		renderZoneCreate();

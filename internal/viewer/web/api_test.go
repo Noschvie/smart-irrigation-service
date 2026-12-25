@@ -45,6 +45,8 @@ func TestAPIPermissionAllowlist(t *testing.T) {
 		{http.MethodGet, "/api/settings/config", true, true},
 		{http.MethodPost, "/api/settings/config", true, true},
 		{http.MethodPost, "/api/setup/test-connection", true, true},
+		{http.MethodPost, "/api/notifications/test", true, true},
+		{http.MethodGet, "/api/notifications/test", true, false},
 		{http.MethodPost, "/api/weather/test", true, true},
 		{http.MethodGet, "/api/settings/winter-mode", false, true},
 		{http.MethodPost, "/api/settings/winter-mode", true, true},

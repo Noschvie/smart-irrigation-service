@@ -220,3 +220,28 @@ func mapValues(values map[string]string) []string {
 	}
 	return out
 }
+
+func TestNotificationSettingsCompatibility(t *testing.T) {
+	values := Default().Settings()
+	want := Notifications{ValveFailure: true, WeatherOutage: true, RunInterrupted: true}
+	keys := []string{"app.notifications.valve_failure", "app.notifications.weather_outage",
+		"app.notifications.run_interrupted", "app.notifications.daily_check"}
+	for _, key := range keys { // databases and backups of older versions
+		delete(values, key)
+	}
+	if cfg, err := FromSettings(values); err != nil || cfg.Notifications != want {
+		t.Fatalf("old settings: %+v, %v", cfg.Notifications, err)
+	}
+	c := Default()
+	c.Notifications = Notifications{DailyCheck: true}
+	if cfg, err := FromSettings(c.Settings()); err != nil || cfg.Notifications != c.Notifications {
+		t.Fatalf("round trip: %+v, %v", cfg.Notifications, err)
+	}
+	for _, key := range keys {
+		values = Default().Settings()
+		values[key] = "maybe"
+		if _, err := FromSettings(values); err == nil {
+			t.Errorf("%s: invalid value accepted", key)
+		}
+	}
+}

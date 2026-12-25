@@ -279,6 +279,13 @@ func (s *server) publicConfig(c appconfig.Config) map[string]any {
 	}
 	out["moisture"] = map[string]any{"enabled": c.MoistureEnabled}
 	out["tasmota"] = map[string]any{"pulseTimeMinutes": c.PulseTimeMinutes}
+	out["notifications"] = map[string]any{
+		"configured":     s.Notifier.Configured(),
+		"valveFailure":   c.Notifications.ValveFailure,
+		"weatherOutage":  c.Notifications.WeatherOutage,
+		"runInterrupted": c.Notifications.RunInterrupted,
+		"dailyCheck":     c.Notifications.DailyCheck,
+	}
 	return out
 }
 
@@ -326,10 +333,18 @@ func (s *server) postSettingsConfig(w http.ResponseWriter, r *http.Request) {
 		}
 		pulseTime = int(minutes)
 	}
+	var events map[string]bool
+	if raw, present := body["notifications"]; present {
+		var ok bool
+		if events, ok = notificationEvents(raw); !ok {
+			failure(w, http.StatusBadRequest, "notifications erwartet Booleans für valveFailure, weatherOutage, runInterrupted oder dailyCheck")
+			return
+		}
+	}
 	// Saving only these options does not complete the setup.
 	optionsOnly := len(body) > 0
 	for key := range body {
-		optionsOnly = optionsOnly && (key == "moisture" || key == "tasmota")
+		optionsOnly = optionsOnly && (key == "moisture" || key == "tasmota" || key == "notifications")
 	}
 	var zones []store.ZoneName
 	if list, ok := body["zones"].([]any); ok {
@@ -357,6 +372,16 @@ func (s *server) postSettingsConfig(w http.ResponseWriter, r *http.Request) {
 		}
 		if pulseTime != 0 {
 			c.PulseTimeMinutes = pulseTime
+		}
+		for name, target := range map[string]*bool{
+			"valveFailure":   &c.Notifications.ValveFailure,
+			"weatherOutage":  &c.Notifications.WeatherOutage,
+			"runInterrupted": &c.Notifications.RunInterrupted,
+			"dailyCheck":     &c.Notifications.DailyCheck,
+		} {
+			if on, sent := events[name]; sent {
+				*target = on
+			}
 		}
 		if !optionsOnly {
 			c.Initialized = true

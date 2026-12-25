@@ -133,3 +133,22 @@ func TestLoadValidatesLoxoneHost(t *testing.T) {
 		})
 	}
 }
+
+func TestLoadAppriseURL(t *testing.T) {
+	for in, want := range map[string]string{
+		"":                                     "",
+		"http://apprise:8000":                  "http://apprise:8000/notify",
+		"http://apprise:8000/":                 "http://apprise:8000/notify",
+		"https://apprise.lan/notify/key?tag=a": "https://apprise.lan/notify/key?tag=a",
+	} {
+		cfg, err := Load(env(map[string]string{EnvAppriseURL: in}))
+		if err != nil || cfg.AppriseURL != want {
+			t.Errorf("%q: %+v, %v", in, cfg, err)
+		}
+	}
+	for _, in := range []string{"apprise:8000", "mailto://user:secret@relay", "http://", "http://apprise:99999"} {
+		if _, err := Load(env(map[string]string{EnvAppriseURL: in})); err == nil || strings.Contains(err.Error(), "secret") {
+			t.Errorf("%q: %v", in, err)
+		}
+	}
+}

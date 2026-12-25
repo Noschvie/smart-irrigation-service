@@ -12,6 +12,14 @@ backend) used [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Benachrichtigung ueber Apprise (#116): Das Backend meldet Ventilfehler,
+  Wetterausfall mit Entwarnung, durch einen Neustart unterbrochene Laeufe und
+  auf Wunsch das Ergebnis des Daily-Checks an einen Apprise-API-Server, der
+  sie z. B. per E-Mail ueber den lokalen SMTP-Relay zustellt. Neu sind
+  `IRRIGATION_APPRISE_URL` (leer: aus), das Compose-Profil `apprise`, die
+  Auswahl der Ereignisse unter „Einstellungen“, Reiter „Anlage“, und
+  `POST /api/notifications/test`. Ein aelteres Backend startet mit den neuen
+  Optionen in der Datenbank nicht mehr; vor dem Update sichern.
 - Viewer: Neue Seite „Verlauf“ (`/runs`) in der Uebersicht fuer beide Rollen
   (#118, O-55). Sie zeigt die Laeufe der letzten 30 Tage mit Ausloeser, Dauer,
   Ergebnis und Grund, aufklappbar je Zone, mit Filtern nach Zone (nach

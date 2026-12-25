@@ -1240,6 +1240,34 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
+  /notifications/test:
+    post:
+      tags:
+        - Settings
+      summary: Testnachricht senden
+      description: Schickt eine Testnachricht einmal und ohne Wiederholung an Apprise (`IRRIGATION_APPRISE_URL`). Ohne Body.
+      operationId: testNotification
+      x-backends: [go]
+      responses:
+        '200':
+          description: Apprise hat die Nachricht zugestellt
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '400':
+          description: "`IRRIGATION_APPRISE_URL` ist nicht gesetzt"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: Apprise ist nicht erreichbar oder konnte mindestens ein Ziel nicht erreichen
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /config/ws-port:
     get:
       tags:
@@ -2561,6 +2589,8 @@ components:
           $ref: '#/components/schemas/MoistureConfig'
         tasmota:
           $ref: '#/components/schemas/TasmotaConfig'
+        notifications:
+          $ref: '#/components/schemas/NotificationsConfig'
         loxone:
           type: object
           properties:
@@ -2620,6 +2650,8 @@ components:
           $ref: '#/components/schemas/MoistureConfig'
         tasmota:
           $ref: '#/components/schemas/TasmotaConfig'
+        notifications:
+          $ref: '#/components/schemas/NotificationsUpdate'
         weather:
           type: object
           properties:
@@ -2675,6 +2707,45 @@ components:
           maximum: 1080
           default: 15
           description: Sollwert fuer PulseTime der Tasmota-Relais in Minuten. Das Backend liest die Geraete taeglich und protokolliert Abweichungen, aendert sie aber nicht.
+
+    NotificationsConfig:
+      type: object
+      required: [configured, valveFailure, weatherOutage, runInterrupted, dailyCheck]
+      properties:
+        configured:
+          type: boolean
+          description: Ob `IRRIGATION_APPRISE_URL` gesetzt ist; ohne sie wird nichts versendet. Nur lesbar.
+        valveFailure:
+          type: boolean
+          default: true
+          description: Ventil laesst sich nicht schalten oder sein Zustand ist unklar
+        weatherOutage:
+          type: boolean
+          default: true
+          description: Automatik ausgesetzt, weil Wetterdaten seit 2 Stunden fehlen, und Entwarnung
+        runInterrupted:
+          type: boolean
+          default: true
+          description: Lauf durch einen Neustart des Backends unterbrochen
+        dailyCheck:
+          type: boolean
+          default: false
+          description: Ergebnis des Daily-Checks
+
+    NotificationsUpdate:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      description: Nicht gesendete Ereignisse behalten ihren Wert.
+      properties:
+        valveFailure:
+          type: boolean
+        weatherOutage:
+          type: boolean
+        runInterrupted:
+          type: boolean
+        dailyCheck:
+          type: boolean
 
     DailyCheck:
       type: object
