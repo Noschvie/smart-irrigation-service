@@ -104,6 +104,12 @@ var deviations = []Deviation{
 		Backends: []string{BackendNode},
 	},
 	{
+		ID: "WEATHER-FACTOR", Issue: "#115",
+		Summary:  "no weather factor: GET /weather/irrigation-factor and /weather/reference-evapotranspiration do not exist (404), GET /settings/config has no evapotranspiration",
+		Target:   "durations follow evapotranspiration minus rain if switched on, else the seasonal factor",
+		Backends: []string{BackendNode},
+	},
+	{
 		ID: "BE-11-RUNS", Issue: "BE-11 (#11), E-09",
 		Summary:  "GET /runs and /runs/{id} do not exist (404); asynchronous sequence starts have no run_id",
 		Target:   "persistent reconnect snapshot with distinct run IDs, progress, results and bounded history; additive run_id in sequence/schedule start responses",

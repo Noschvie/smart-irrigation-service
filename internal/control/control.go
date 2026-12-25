@@ -86,6 +86,17 @@ type RunSpec struct {
 	// start (ErrAborted): a stop also ends runs that were being prepared
 	// (BE-01). Later, independently prepared runs are not affected.
 	Generation uint64
+	// Factor scaled the durations of the steps; nil without one.
+	Factor *Factor
+}
+
+// Factor is the factor of the durations of a run (#115).
+type Factor struct {
+	Value  float64
+	Source string // season or weather
+	// Fallback is why the season applies although the weather factor is
+	// switched on.
+	Fallback string `json:",omitempty"`
 }
 
 // StepState is the state of one step.
@@ -136,6 +147,7 @@ type RunStatus struct {
 	FinishedAt time.Time // zero while running
 	Steps      []StepStatus
 	Trigger    Trigger
+	Factor     *Factor `json:",omitempty"`
 	Reason     string
 	Result     json.RawMessage `json:",omitempty"` // daily-check report, separate from execution/device state
 	// ReportInterruption marks a run ended by a shutdown until the next
@@ -439,7 +451,7 @@ func (c *Controller) newRun(spec RunSpec, preparing bool) (*run, error) {
 	r.status = RunStatus{
 		ID: newRunID(), Kind: spec.Kind, SequenceID: spec.SequenceID,
 		State: RunAccepted, StartedAt: c.clk.Now(), Trigger: spec.Start,
-		Steps: []StepStatus{},
+		Steps: []StepStatus{}, Factor: spec.Factor,
 	}
 	for _, s := range spec.Steps {
 		st := StepStatus{ZoneID: s.ZoneID, Duration: s.Duration, State: StepPending}
@@ -477,6 +489,7 @@ func (c *Controller) newRun(spec RunSpec, preparing bool) (*run, error) {
 		existing.status.SequenceID = spec.SequenceID
 		existing.status.Trigger = spec.Start
 		existing.status.Steps = r.status.Steps
+		existing.status.Factor = spec.Factor
 		if err := c.saveStatus(existing.status); err != nil {
 			return nil, err
 		}

@@ -474,6 +474,12 @@ Insbesondere kann der Daily-Check im Einzelzonenmodus bei Faktor 0 weiterhin
 eine Minute starten. Der Bulk-Endpunkt kann ausserdem bei einem Fehler bereits
 einzelne Monate gespeichert haben; siehe BE-06 und BE-08.
 
+Im Go-Backend kann der Wetterfaktor (#115, O-58) den Monatsfaktor ersetzen.
+Seine vier Werte stehen unter den Monatswerten und werden getrennt davon als
+`{"evapotranspiration":{"enabled":true,"days":3,"referenceMm":5,"maxPercent":150}}`
+ueber `POST /api/settings/config` gespeichert. Monate unter 10 % bleiben
+gesperrt; die Monatswerte sind ausserdem der Rueckfall ohne Wetterdaten.
+
 ### 5.7 Setup: Taegliche Bewaesserungspruefung
 
 Aktivieren/Deaktivieren, Pruefzeit (Vorbelegung 04:00), Modus `zones` oder
@@ -743,6 +749,8 @@ zusaetzlich gelieferten Felder.
 | `GET /api/weather/forecast-hourly` | ohne | `forecastHourly`, `current`, Metadaten; sonst ggf. 503 |
 | `GET /api/weather/status` | ohne | Wetterregel-Status und ggf. `restriction` (BE-12) |
 | `POST /api/weather/refresh` | ohne | `success`, `message`, `data` |
+| `GET /api/weather/irrigation-factor` (Go, #115) | ohne | `enabled`, `factor`, `percentage`, `source`, `fallback`, `seasonFactor`, `balance` |
+| `GET /api/weather/reference-evapotranspiration` (Go, #115) | ohne oder `latitude`, `longitude` | `success`, `referenceMm`, `fromYear`, `toYear` |
 | `GET /api/logs?lines=N` | Query-Zahl | `success`, `source:"file"`, `logs:string[]`, `count` |
 | `GET /api/config/ws-port` | ohne | `{"wsPort":3001}`; Port ist dynamisch |
 | `GET /api/runs` | ohne | `success`, `runs` (BE-11, nur Go-Backend, 7.3) |
@@ -1293,6 +1301,7 @@ Layoutanforderung darf eine Aenderung der bestehenden Backend-API voraussetzen.
 | O-55 | Laufhistorie im Viewer | Festgelegt und vom Product Owner bestaetigt 2026-12-25 (#118, E1 bis E3): Eigene Seite „Verlauf“ / „History“ unter `BASE_PATH/runs` in der Gruppe Uebersicht fuer beide Rollen (6.5); das Dashboard bleibt unveraendert. Auswertungen wie Minuten je Zone und Woche sind ein spaeteres Issue. Gezeigt werden nur vorhandene Laeufe: Zeitplaene und Feuchte-Automatik, die wegen Wetter oder Wintersperre nicht starten, legen keinen Lauf an und stehen weiter nur im Log; darauf weist die Seite hin. Die Seite kommt wie das Dashboard fertig vom Server (O-52, hoechstens 1 Sekunde Wartezeit) und holt Aenderungen ueber `GET BASE_PATH/fragments/runs`. Sie zeigt zuerst 50 Laeufe, weitere auf Knopfdruck. |
 | O-56 | Pause der Automatik | D1 bis D5 vom Product Owner angenommen 2026-12-25 (#117): Manuelle Starts bleiben erlaubt, laufende Bewaesserung laeuft zu Ende, beide Rollen duerfen pausieren, genau ein Zeitraum, kein Setzen per MQTT. Hoechstdauer 10 Tage und Beenden ohne Rueckfrage vom Product Owner festgelegt 2026-12-25. Darstellung: Schaltflaeche „Automatik pausieren“ in der Zonenuebersicht mit Dialog (24, 48, 72 Stunden oder freier Zeitraum), Hinweis mit „Pause beenden“ ueber den Zonen; im Wall-Panel nur Anzeige ueber den naechsten Zeitplaenen. |
 | O-57 | Benachrichtigungen einstellen | Festgelegt und vom Product Owner bestaetigt 2026-12-25 (#116, #125): Kachel im Reiter „Anlage“ mit vier Auswahlfeldern, eigener Speichern-Schaltflaeche und „Testnachricht senden“, nur fuer `irrigation-admins`. Die Kachel sagt, ob Apprise eingerichtet ist, zeigt aber weder Adresse noch Empfaenger. |
+| O-58 | Wetterfaktor aus Verdunstung und Regen | Fachregeln vom Product Owner angenommen 2026-12-25 (#115): Der Wetterfaktor ersetzt den Saisonfaktor, Monate mit 0 % bleiben gesperrt, Standard aus, Obergrenze 150 % einstellbar, Zeitraum 3 Tage (1 bis 7), Rueckfall auf den Saisonfaktor mit sichtbarem Hinweis, kein Pflanzenfaktor. Vorschlag fuer die Darstellung: Einstellungen im Reiter „Bewaesserung“ unter den saisonalen Faktoren, aktueller Faktor im Dashboard bei den Wetterregeln und nur bei eingeschaltetem Wetterfaktor, Faktor je Lauf im Verlauf; nicht im Wall-Panel. |
 ### 11.8 Docker-Auslieferung fuer AMD64 und ARM64
 
 Fuer die neue GUI wird ein veroeffentlichtes Docker-Image fuer
@@ -1455,7 +1464,7 @@ Grundsatz der festgelegten Zuordnung:
 | Dashboard, Zonen-, Sequenz- und Zeitplananzeige, Wetter, Regenvorhersage, Verlauf, Hilfe, Wall-Panel, WebSocket-Updates | ja | ja |
 | Zone starten/stoppen, Sequenz starten, globaler Stopp, Automatik pausieren, `POST /api/weather/refresh` | ja | ja |
 | Sequenzen und Zeitplaene anlegen, aendern, loeschen, aktivieren/deaktivieren | nein | ja |
-| Setup: Verbindungs-/Wettertest, Zonenverwaltung, Wintersperre, Saisonfaktoren, Daily-Check, `GET`/`POST /api/settings/config` | nein | ja |
+| Setup: Verbindungs-/Wettertest, Zonenverwaltung, Wintersperre, Saisonfaktoren, Wetterfaktor, Daily-Check, `GET`/`POST /api/settings/config` | nein | ja |
 | `PUT /api/zones/{id}/control`, `POST /api/tasmota/test` | nein | ja |
 | MQTT-Status und Feuchtigkeitsparameter, Export | nein | ja |
 | Systemlogs, Swagger-UI/OpenAPI | nein | ja |

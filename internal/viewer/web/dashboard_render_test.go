@@ -275,6 +275,28 @@ func TestDashboardWeather(t *testing.T) {
 	}
 }
 
+// The irrigation factor appears once the weather factor is switched on
+// (O-58).
+func TestDashboardFactor(t *testing.T) {
+	const balance = `"balance":{"available":true,"days":3,"referenceMm":5,"evapotranspirationMm":15.04,"rainMm":2.5}`
+	for _, tc := range []struct{ name, answer, want string }{
+		{"weather", `{"enabled":true,"percentage":83,"source":"weather","fallback":null,` + balance + `}`,
+			"Bewässerungsfaktor: 83 % Verdunstung 15 mm, Regen 2,5 mm in den letzten 3 × 24 Stunden; Referenz 5 mm pro Tag."},
+		{"fallback", `{"enabled":true,"percentage":90,"source":"season","fallback":"provider","balance":{"available":false,"rainMm":null}}`,
+			"Bewässerungsfaktor: 90 % Es gilt der Saisonfaktor, der Wetterfaktor ist nicht verfügbar. Der Wetteranbieter liefert keine Verdunstungswerte."},
+		{"locked month", `{"enabled":true,"percentage":0,"source":"season","fallback":null,` + balance + `}`,
+			"Bewässerungsfaktor: 0 % Es gilt der Saisonfaktor: Der laufende Monat ist gesperrt."},
+		{"off", `{"enabled":false,"percentage":90,"source":"season","fallback":null,` + balance + `}`, ""},
+		{"no answer", "", ""},
+	} {
+		backend := newFakeBackend(t, map[string]string{"/api/weather/irrigation-factor": tc.answer})
+		got := plain(part(t, get(t, backend.handler("", user), "/", "Accept-Language", "de").body, "weather"))
+		if tc.want == "" && strings.Contains(got, "Bewässerungsfaktor") || !strings.Contains(got, tc.want) {
+			t.Errorf("%s: got %s, want %q", tc.name, got, tc.want)
+		}
+	}
+}
+
 func TestDashboardWeatherGaps(t *testing.T) {
 	missing := append(repeat("0.2", 23), "null")
 	for _, tc := range []struct {

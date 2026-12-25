@@ -302,6 +302,17 @@ test("a boosted navigation initializes each settings page once", () => {
 	assert.equal(timers(), 2);
 });
 
+test("the weather factor settings are checked and sent as numbers (O-58)", () => {
+	const values = { enabled: true, days: "3", referenceMm: "4.8", maxPercent: "150" };
+	assert.deepEqual(model.evapotranspirationPayload(values),
+		{ body: { evapotranspiration: { enabled: true, days: 3, referenceMm: 4.8, maxPercent: 150 } } });
+	for (const change of [{ days: "" }, { days: "0" }, { days: "8" }, { days: "1.5" }, { referenceMm: "" }, { referenceMm: "0.4" },
+		{ referenceMm: "15.1" }, { maxPercent: "99" }, { maxPercent: "201" }, { maxPercent: "" }]) {
+		assert.deepEqual(model.evapotranspirationPayload({ ...values, ...change }), { error: "evapotranspiration" }, JSON.stringify(change));
+	}
+	assert.equal(model.fill("{a} % in {b}, {c}", { a: 0, b: 3 }), "0 % in 3, {c}");
+});
+
 test("the expected PulseTime is a whole number of minutes", () => {
 	assert.deepEqual(model.pulseTimePayload("15"), { body: { tasmota: { pulseTimeMinutes: 15 } } });
 	assert.deepEqual(model.pulseTimePayload("1080"), { body: { tasmota: { pulseTimeMinutes: 1080 } } });

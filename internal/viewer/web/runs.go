@@ -35,8 +35,16 @@ type Run struct {
 	StartedAt     lenient[string]    `json:"started_at"`
 	FinishedAt    lenient[string]    `json:"finished_at"`
 	Reason        string             `json:"reason"`
+	Factor        lenient[runFactor] `json:"factor"`
 	Steps         []RunStep          `json:"steps"`
 	Result        lenient[runReport] `json:"result"`
+}
+
+// runFactor is the factor that scaled the durations of the run (#115).
+type runFactor struct {
+	Value    float64 `json:"value"`
+	Source   string  `json:"source"`
+	Fallback string  `json:"fallback"`
 }
 
 // RunStep is one zone of a run.

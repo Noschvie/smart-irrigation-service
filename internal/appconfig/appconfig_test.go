@@ -221,6 +221,33 @@ func mapValues(values map[string]string) []string {
 	return out
 }
 
+func TestEvapotranspirationSettings(t *testing.T) {
+	keys := []string{"enabled", "days", "reference_mm", "max_percent"}
+	values := Default().Settings()
+	for _, key := range keys { // databases and backups of older versions
+		delete(values, "app.evapotranspiration."+key)
+	}
+	want := Evapotranspiration{Days: 3, ReferenceMm: 5, MaxPercent: 150}
+	if cfg, err := FromSettings(values); err != nil || cfg.Evapotranspiration != want {
+		t.Fatalf("old settings: %+v, %v", cfg.Evapotranspiration, err)
+	}
+	c := Default()
+	c.Evapotranspiration = Evapotranspiration{Enabled: true, Days: 7, ReferenceMm: 4.7, MaxPercent: 200}
+	if cfg, err := FromSettings(c.Settings()); err != nil || cfg.Evapotranspiration != c.Evapotranspiration {
+		t.Fatalf("round trip: %+v, %v", cfg.Evapotranspiration, err)
+	}
+	for key, invalid := range map[string][]string{"enabled": {"maybe"}, "days": {"0", "8", "x"},
+		"reference_mm": {"0", "16", "NaN"}, "max_percent": {"99", "201", "x"}} {
+		for _, v := range invalid {
+			values := Default().Settings()
+			values["app.evapotranspiration."+key] = v
+			if _, err := FromSettings(values); err == nil {
+				t.Errorf("%s: %q accepted", key, v)
+			}
+		}
+	}
+}
+
 func TestNotificationSettingsCompatibility(t *testing.T) {
 	values := Default().Settings()
 	want := Notifications{ValveFailure: true, WeatherOutage: true, RunInterrupted: true}

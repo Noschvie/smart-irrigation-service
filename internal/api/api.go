@@ -231,6 +231,8 @@ func (s *server) routes(mux *http.ServeMux) {
 		mux.HandleFunc("GET /api/weather/forecast", s.weatherForecast)
 		mux.HandleFunc("GET /api/weather/forecast-hourly", s.weatherForecastHourly)
 		mux.HandleFunc("GET /api/weather/complete", s.weatherComplete)
+		mux.HandleFunc("GET /api/weather/irrigation-factor", s.irrigationFactor)
+		mux.HandleFunc("GET /api/weather/reference-evapotranspiration", s.referenceEvapotranspiration)
 		mux.HandleFunc("POST /api/weather/refresh", s.weatherRefresh)
 		mux.HandleFunc("POST /api/weather/clear-cache", s.weatherClearCache)
 	}

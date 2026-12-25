@@ -94,6 +94,9 @@ templ runDetails(v RunsView, run Run) {
 				@StatusBadge(outcomeStatus(run.outcome()), outcomeText(ctx, "outcome", run.outcome()))
 			</span>
 		</summary>
+		if text := run.factor(ctx); text != "" {
+			<p class="run-factor">{ text }</p>
+		}
 		if zones := run.zones(); len(zones) > 0 {
 			<ul class="run-steps">
 				for _, step := range zones {

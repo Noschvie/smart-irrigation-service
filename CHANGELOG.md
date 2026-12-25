@@ -12,6 +12,19 @@ backend) used [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Wetterfaktor (#115, O-58): Auf Wunsch richtet sich die Dauer nach
+  Verdunstung minus gefallenem Regen der letzten Tage statt nach dem
+  Saisonfaktor des Monats, fuer Sequenzen, Zeitplaene und Daily-Check.
+  Standardmaessig aus; Zeitraum, Referenzwert und Obergrenze stehen in der
+  Einrichtung unter „Bewaesserung“, der Referenzwert laesst sich fuer den
+  Standort vorschlagen. Monate mit 0 % bleiben gesperrt. Ohne passende
+  Wetterdaten (nur Open-Meteo) gilt der Saisonfaktor mit Hinweis im
+  Dashboard. Dashboard und Verlauf zeigen den Faktor. Neu sind
+  `GET /api/weather/irrigation-factor`,
+  `GET /api/weather/reference-evapotranspiration`, `evapotranspiration` in
+  `GET/POST /api/settings/config` und `factor` im Laufstatus. Ein aelteres
+  Go-Backend startet mit dieser Datenbank danach nicht mehr und lehnt neue
+  Backups ab.
 - Benachrichtigung ueber Apprise (#116): Das Backend meldet Ventilfehler,
   Wetterausfall mit Entwarnung, durch einen Neustart unterbrochene Laeufe und
   auf Wunsch das Ergebnis des Daily-Checks an einen Apprise-API-Server, der

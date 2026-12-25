@@ -37,6 +37,8 @@ func weatherHandler(st *state, loc *time.Location) http.Handler {
 			status = http.StatusUnauthorized
 		case host == "api.open-meteo.com" && r.URL.Path == "/v1/forecast":
 			body = openMeteo(r, ws, loc)
+		case host == "archive-api.open-meteo.com" && r.URL.Path == "/v1/archive":
+			body = openMeteoArchive(r)
 		case host == "nominatim.openstreetmap.org" && r.URL.Path == "/reverse":
 			body = map[string]any{"address": map[string]string{"city": ws.LocationName, "country": "Testland"}}
 		case host == "api.openweathermap.org" && r.URL.Path == "/data/2.5/weather":
@@ -78,6 +80,29 @@ func intParam(r *http.Request, name string, def int) int {
 	return v
 }
 
+// evapotranspirationMm is the simulated reference evapotranspiration of
+// every hour, 4.8 mm per day.
+const evapotranspirationMm = 0.2
+
+// openMeteoArchive builds the daily reference evapotranspiration between
+// start_date and end_date.
+func openMeteoArchive(r *http.Request) map[string]any {
+	const (
+		layout  = "2006-01-02"
+		maxDays = 10 * 366
+	)
+	times, et0 := []string{}, []float64{}
+	day, startErr := time.Parse(layout, r.URL.Query().Get("start_date"))
+	end, endErr := time.Parse(layout, r.URL.Query().Get("end_date"))
+	if startErr == nil && endErr == nil {
+		for ; !day.After(end) && len(times) < maxDays; day = day.AddDate(0, 0, 1) {
+			times = append(times, day.Format(layout))
+			et0 = append(et0, evapotranspirationMm*24)
+		}
+	}
+	return map[string]any{"daily": map[string]any{"time": times, "et0_fao_evapotranspiration": et0}}
+}
+
 // openMeteo builds a response in the shape of api.open-meteo.com/v1/forecast
 // with timezone=auto: local times without offset, hourly from midnight
 // past_days ago.
@@ -96,6 +121,7 @@ func openMeteo(r *http.Request, ws weatherSettings, loc *time.Location) map[stri
 	hWind := make([]float64, n)
 	hPrec := make([]float64, n)
 	hProb := make([]float64, n)
+	hET0 := make([]float64, n)
 	for i := range n {
 		hTime[i] = start.Add(time.Duration(i) * time.Hour).Format(layout)
 		hCode[i] = weatherCode(ws)
@@ -104,6 +130,7 @@ func openMeteo(r *http.Request, ws weatherSettings, loc *time.Location) map[stri
 		hWind[i] = 5
 		hPrec[i] = ws.PrecipitationMm
 		hProb[i] = ws.ProbabilityPct
+		hET0[i] = evapotranspirationMm
 	}
 	d := past + days
 	dTime := make([]string, d)
@@ -138,13 +165,14 @@ func openMeteo(r *http.Request, ws weatherSettings, loc *time.Location) map[stri
 			"wind_speed_10m":       5.0,
 		},
 		"hourly": map[string]any{
-			"time":                      hTime,
-			"weather_code":              hCode,
-			"temperature_2m":            hTemp,
-			"relative_humidity_2m":      hHum,
-			"wind_speed_10m":            hWind,
-			"precipitation":             hPrec,
-			"precipitation_probability": hProb,
+			"time":                       hTime,
+			"weather_code":               hCode,
+			"temperature_2m":             hTemp,
+			"relative_humidity_2m":       hHum,
+			"wind_speed_10m":             hWind,
+			"precipitation":              hPrec,
+			"precipitation_probability":  hProb,
+			"et0_fao_evapotranspiration": hET0,
 		},
 		"daily": map[string]any{
 			"time":                          dTime,

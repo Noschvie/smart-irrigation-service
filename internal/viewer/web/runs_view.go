@@ -188,6 +188,24 @@ func durationText(ctx context.Context, d time.Duration) string {
 	return i18n.Text(ctx, "runs.hours", minutes/60, minutes%60)
 }
 
+// factor names the factor of the planned durations; runs without one, such
+// as manual starts, have no text.
+func (r Run) factor(ctx context.Context) string {
+	f := r.Factor.V
+	percent := strconv.Itoa(int(math.Round(f.Value * 100)))
+	switch {
+	case !r.Factor.OK:
+		return ""
+	case f.Source == "weather":
+		return i18n.Text(ctx, "runs.factor.weather", percent)
+	case f.Fallback != "":
+		return i18n.Text(ctx, "runs.factor.fallback", percent, factorReason(ctx, f.Fallback))
+	case f.Source == "season":
+		return i18n.Text(ctx, "runs.factor.season", percent)
+	}
+	return ""
+}
+
 func (s RunStep) planned(ctx context.Context) string {
 	if s.DurationSeconds <= 0 {
 		return noValue
@@ -284,6 +302,7 @@ var runReasonPatterns = []struct {
 }{
 	{regexp.MustCompile(`^Globalstopp \(.*\)$`), "global_stop", false},
 	{regexp.MustCompile(`^Saisonaler Faktor zu niedrig \((\d+)%\)$`), "season", false},
+	{regexp.MustCompile(`^Wetterfaktor zu niedrig \((\d+)%\)$`), "weather_factor", false},
 	{regexp.MustCompile(`^Dauer zu kurz \((\d+) Min < (\d+) Min\)$`), "too_short", false},
 	{regexp.MustCompile(`^Feuchtigkeit (\d+)% über Schwellwert (\d+)%$`), "moisture_above", false},
 	{regexp.MustCompile(`^Keine gültige Feuchtigkeitsmessung \(\w+\): Standarddauer$`), "moisture_default", false},

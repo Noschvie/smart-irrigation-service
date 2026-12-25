@@ -53,7 +53,7 @@ const DefaultMoistureMaxAge = 24 * time.Hour
 // Adjustment is a base duration after the seasonal adjustment.
 type Adjustment struct {
 	Base    int64   // minutes before the adjustment
-	Factor  float64 // seasonal factor 0..1
+	Factor  float64 // seasonal factor 0..1 or weather factor (#115)
 	Minutes int64   // adjusted minutes; 0 if skipped
 	Skip    string  // reason if the zone is not watered
 }
@@ -83,12 +83,42 @@ func Adjust(base int64, factor float64) Adjustment {
 	return a
 }
 
-// SequenceSteps adjusts the steps of a sequence to the season, in their
-// order. Skipped steps stay in the run with their reason.
-func SequenceSteps(steps []store.SequenceStep, factor float64) []control.Step {
+// Sources of a factor.
+const (
+	SourceSeason  = "season"
+	SourceWeather = "weather"
+)
+
+// Scale adjusts durations with the factor of a run (#115). A weather factor
+// above 100 % extends a zone at most to its limit, PulseTimeReserve before its
+// device closes the valve by itself.
+type Scale struct {
+	control.Factor
+	Limits map[int64]int64 // minutes by zone ID; without an entry no limit
+}
+
+// Seasonal is the scale of a seasonal factor.
+func Seasonal(factor float64) Scale {
+	return Scale{Factor: control.Factor{Value: factor, Source: SourceSeason}}
+}
+
+func (s Scale) adjust(zoneID, base int64) Adjustment {
+	a := Adjust(base, s.Value)
+	if a.Skip != "" && s.Value < MinFactor && s.Source == SourceWeather {
+		a.Skip = fmt.Sprintf("Wetterfaktor zu niedrig (%s%%)", Percent(s.Value))
+	}
+	if limit, ok := s.Limits[zoneID]; ok {
+		a.Minutes = min(a.Minutes, max(base, limit))
+	}
+	return a
+}
+
+// SequenceSteps adjusts the steps of a sequence to the season or the
+// weather, in their order. Skipped steps stay in the run with their reason.
+func SequenceSteps(steps []store.SequenceStep, scale Scale) []control.Step {
 	out := make([]control.Step, 0, len(steps))
 	for _, st := range steps {
-		a := Adjust(st.Duration, factor)
+		a := scale.adjust(st.ZoneID, st.Duration)
 		out = append(out, control.Step{ZoneID: st.ZoneID, Duration: time.Duration(a.Minutes) * time.Minute, Skip: a.Skip})
 	}
 	return out
@@ -196,14 +226,14 @@ func (p Plan) Watered() []ZoneResult {
 // enabled zones in their order (priority). A zone whose valid measurement
 // is above its threshold is skipped. Without a valid or current
 // measurement the zone is watered with its default duration and the result
-// carries a hint (E-06). The default duration is adjusted to the season;
-// a factor of 0 % waters no zone (BE-06, E-07).
-func DailyCheckZones(zones []store.AutomationZone, factor float64, now time.Time, maxAge time.Duration) Plan {
-	return dailyCheckZonesPlan(zones, factor, now, maxAge, true)
+// carries a hint (E-06). The default duration is adjusted to the season or
+// the weather; a factor of 0 % waters no zone (BE-06, E-07).
+func DailyCheckZones(zones []store.AutomationZone, scale Scale, now time.Time, maxAge time.Duration) Plan {
+	return dailyCheckZonesPlan(zones, scale, now, maxAge, true)
 }
 
-func dailyCheckZonesPlan(zones []store.AutomationZone, factor float64, now time.Time, maxAge time.Duration, enabled bool) Plan {
-	p := Plan{Factor: factor}
+func dailyCheckZonesPlan(zones []store.AutomationZone, scale Scale, now time.Time, maxAge time.Duration, enabled bool) Plan {
+	p := Plan{Factor: scale.Value}
 	for _, z := range zones {
 		r := ZoneResult{ZoneID: z.ID, Name: z.Name}
 		if enabled {
@@ -224,7 +254,7 @@ func dailyCheckZonesPlan(zones []store.AutomationZone, factor float64, now time.
 		if base <= 0 {
 			base = DefaultMinutes
 		}
-		a := Adjust(base, factor)
+		a := scale.adjust(z.ID, base)
 		r.Minutes, r.Skip = a.Minutes, a.Skip
 		p.Results = append(p.Results, r)
 		if a.Skip == "" {
@@ -236,7 +266,8 @@ func dailyCheckZonesPlan(zones []store.AutomationZone, factor float64, now time.
 
 // MoistureAutomation plans the moisture automation: zones with
 // auto_water_enabled whose moisture decision waters, with the decided
-// duration adjusted to the season (E-07).
+// duration adjusted to the season (E-07). The weather factor does not apply:
+// the measurement already contains rain and evapotranspiration (#115).
 func MoistureAutomation(zones []store.AutomationZone, factor float64, now time.Time, maxAge time.Duration) Plan {
 	p := Plan{Factor: factor}
 	for _, z := range zones {

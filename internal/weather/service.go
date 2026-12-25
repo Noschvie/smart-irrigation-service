@@ -46,7 +46,7 @@ type Service struct {
 	// forecast and the hourly times if the answer has no time zone.
 	Location *time.Location
 	// Base URLs of the providers; tests point them to a fake server.
-	OpenMeteoURL, OpenWeatherMapURL, NominatimURL string
+	OpenMeteoURL, OpenMeteoArchiveURL, OpenWeatherMapURL, NominatimURL string
 
 	mu               sync.Mutex
 	cache            *Data
@@ -62,10 +62,11 @@ type Service struct {
 // NewService returns a service with the public provider URLs.
 func NewService(cfg func() appconfig.Config) *Service {
 	return &Service{
-		Config:            cfg,
-		OpenMeteoURL:      "https://api.open-meteo.com",
-		OpenWeatherMapURL: "https://api.openweathermap.org",
-		NominatimURL:      "https://nominatim.openstreetmap.org",
+		Config:              cfg,
+		OpenMeteoURL:        "https://api.open-meteo.com",
+		OpenMeteoArchiveURL: "https://archive-api.open-meteo.com",
+		OpenWeatherMapURL:   "https://api.openweathermap.org",
+		NominatimURL:        "https://nominatim.openstreetmap.org",
 	}
 }
 
