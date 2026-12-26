@@ -1116,10 +1116,39 @@ unter „Einstellungen“, Reiter „Anlage“, eine Testnachricht senden. Der R
 muss vom Docker-Host ohne Anmeldung Mails annehmen; laeuft er auf demselben
 Host, dessen LAN-Adresse eintragen, nicht `localhost`. Weitere Ziele kommen
 durch Komma getrennt dazu ([Dienste](https://appriseit.com/services/)).
-Der Container hat keinen Port am Host, weil Apprise API keine Anmeldung
-verlangt. Wer schon einen Apprise-Server mit gespeicherter Konfiguration
-betreibt, traegt dessen Adresse mit Schluessel ein, z. B.
-`http://apprise.lan:8000/notify/bewaesserung`, und laesst das Profil weg.
+Der Container hat keinen Port am Host, weil dieses Profil keine Anmeldung
+verlangt.
+
+**Vorhandener Apprise-Server.** Wer schon einen Apprise-Server betreibt, laesst
+das Profil weg und traegt dessen Adresse ein, z. B. fuer eine in der
+Apprise-Oberflaeche gespeicherte Konfiguration `apprise` mit einem
+Mail-Eintrag, der das Tag `mail` hat:
+
+```sh
+IRRIGATION_APPRISE_URL=https://admin:<Passwort>@apprise.example.at/notify/apprise?tag=mail
+```
+
+- **Anmeldung:** Mit `APPRISE_AUTH_REQUIRED=yes` am Apprise-Server gehoeren
+  `APPRISE_USER` und `APPRISE_PASSWORD` in die Adresse. Sonderzeichen im
+  Passwort werden kodiert, z. B. `/` als `%2F`, `@` als `%40`, `$` als `%24`.
+- **Schluessel:** `/notify/<Schluessel>` waehlt die gespeicherte
+  Konfiguration. Ohne Pfad ruft das Backend `/notify` auf; dann gelten nur die
+  Empfaenger aus der Umgebungsvariable `APPRISE_STATELESS_URLS` des
+  Apprise-Servers.
+- **Tag:** Haben die Eintraege ein Tag, muss es mit `?tag=<Tag>` genannt
+  werden; `?tag=all` erreicht alle Eintraege.
+
+Eine geaenderte `.env` gilt erst nach `docker compose up -d` mit den benutzten
+Profilen; `docker compose restart` uebernimmt sie nicht.
+
+| Antwort auf die Testnachricht | Ursache |
+|---|---|
+| HTTP 400 | Aufruf ohne Schluessel, und `APPRISE_STATELESS_URLS` ist am Apprise-Server leer oder ungueltig (z. B. ohne `mailto://` oder `from=`) |
+| HTTP 401 | Apprise verlangt eine Anmeldung; Benutzer oder Passwort fehlen in der Adresse oder sind falsch |
+| HTTP 404 | Aufruf mit einem Schluessel, den Apprise nicht kennt |
+| Ziel nicht erreicht (HTTP 424) | Relay oder Dienst nicht erreichbar, oder das Tag in der Adresse fehlt |
+
+Den genauen Grund nennt das Log des Apprise-Containers.
 
 Festlegungen C1 bis C4 vom Product Owner am 2026-12-25 bestaetigt (#116).
 
