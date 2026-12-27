@@ -674,7 +674,9 @@ Sonst Sequenzmodus (konfigurierte Sequenz als Lauf `daily_check`) oder
 Einzelzonenmodus: aktivierte Zonen nach Prioritaet, Entscheidung nach
 Feuchte und Saison wie in Schritt 5, ein Lauf mit 60 Sekunden Pause
 zwischen den Zonen. Das Wetter wird nur geprueft, wenn eine Zone gegossen
-wuerde. Jede uebersprungene Zone steht mit Grund im Log, etwa
+wuerde; verhindert es das Giessen, nennt `weather` im Ergebnis Grund,
+Werte und Schwellen wie `restriction` aus `GET /api/weather/status`, der
+Text in `reason` bleibt der des Node-Backends. Jede uebersprungene Zone steht mit Grund im Log, etwa
 `Saisonaler Faktor zu niedrig (0%)` (BE-06). Das Ergebnis geht nach dem
 Ende des Laufs retained an `<baseTopic>/status/daily-check` (JSON wie
 Node, zusaetzlich `hint` je Zone ohne gueltige Messung und `run_id`) und
@@ -1088,6 +1090,14 @@ Speicher und gehen bei einem Neustart verloren. Als Erfolg gilt nur HTTP 200.
 Apprise antwortet mit 424, sobald ein Ziel scheitert: Bei mehreren Zielen kann
 eine Wiederholung auf den schon belieferten Kanaelen doppelt ankommen. Die
 Adresse erscheint weder im Log noch in API-Antworten.
+
+**Daily-Check.** Der Betreff nennt das Ergebnis, der Text den Grund mit
+Werten, z. B. `Daily-Check: nicht bewässert, Regen erwartet` mit `Erwarteter
+Regen in den nächsten 2 Tagen: 8,4 mm. Ab 5 mm wird nicht bewässert.`
+Unterschieden werden Regen, Temperatur, fehlende oder ungueltige Wetterdaten,
+ungueltige Wetterregeln, unvollstaendige Einrichtung, Wintersperre und Pause
+mit Ende. Zonen mit demselben Grund stehen in einer Zeile. Fehler und Gruende,
+um die man sich kuemmern muss, kommen als Warnung.
 
 **Zusammenfassen.** Derselbe Ventilfehler derselben Zone wird sofort gemeldet,
 Wiederholungen innerhalb einer Stunde werden gezaehlt und am Ende der Stunde

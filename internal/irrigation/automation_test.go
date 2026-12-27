@@ -40,6 +40,10 @@ func (f *fakeWeather) Check(context.Context) (bool, string) {
 	return false, ""
 }
 
+func (f *fakeWeather) Status() weather.Status {
+	return weather.Status{Restriction: weather.StatusRestriction{Reason: weather.ReasonRain, RainForecastMm: ptr(3.0), RainThresholdMm: ptr(2.0)}}
+}
+
 func (f *fakeWeather) Fetch(context.Context) *weather.Data {
 	return &weather.Data{Forecast: weather.Forecast{RainProbability: 35}}
 }
@@ -263,12 +267,15 @@ func TestDailyCheckBlocked(t *testing.T) {
 	if r.Reason != weather.SkipReason || len(r.ZonesWatered) != 0 || len(e.act.Calls()) != 0 {
 		t.Errorf("weather: %+v", r)
 	}
+	if w := r.Weather; w == nil || w.Reason != weather.ReasonRain || *w.RainForecastMm != 3 {
+		t.Errorf("weather detail: %+v", w)
+	}
 	e.w.skip = false
 	if err := e.db.SetWinterMode(e.ctx, true, now); err != nil {
 		t.Fatal(err)
 	}
 	r = e.runDailyCheck()
-	if r.Reason != "Wintersperre aktiv" || !r.WinterMode || len(e.act.Calls()) != 0 {
+	if r.Reason != "Wintersperre aktiv" || !r.WinterMode || r.Weather != nil || len(e.act.Calls()) != 0 {
 		t.Errorf("winter: %+v", r)
 	}
 	if len(e.pub.results) != 2 {

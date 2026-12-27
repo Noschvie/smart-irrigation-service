@@ -22,6 +22,8 @@ import (
 type Weather interface {
 	// Check tells whether the automations must not water.
 	Check(ctx context.Context) (skip bool, detail string)
+	// Status explains the last decision with its values.
+	Status() weather.Status
 	// Fetch returns the current weather data or nil.
 	Fetch(ctx context.Context) *weather.Data
 }
@@ -66,6 +68,13 @@ func (s *Service) weatherSkip(ctx context.Context) (bool, string) {
 		return false, ""
 	}
 	return s.Weather.Check(ctx)
+}
+
+// skippedByWeather records that the weather skipped the daily check.
+func (s *Service) skippedByWeather(res *DailyCheckResult) {
+	res.Reason = weather.SkipReason
+	r := s.Weather.Status().Restriction
+	res.Weather = &r
 }
 
 // --- Schedules ---
@@ -145,6 +154,10 @@ type DailyCheckResult struct {
 	RunID           string           `json:"run_id,omitempty"`
 	// PausedUntil is the end of the pause that skipped the check (#117).
 	PausedUntil string `json:"pausedUntil,omitempty"`
+	// Weather explains why the weather skipped the check: the values and
+	// rules of GET /api/weather/status (BE-12); Reason stays the general
+	// text of the Node backend.
+	Weather *weather.StatusRestriction `json:"weather,omitempty"`
 }
 
 // Daily check modes.
@@ -317,7 +330,7 @@ func (s *Service) dailyCheckSequence(ctx context.Context, res *DailyCheckResult,
 	}
 	res.SequenceRun = &SequenceRef{ID: seq.ID, Name: seq.Name}
 	if skip, _ := s.weatherSkip(ctx); skip {
-		res.Reason = weather.SkipReason
+		s.skippedByWeather(res)
 		return nil
 	}
 	run, err := s.startSequenceRun(ctx, id, control.KindDailyCheck,
@@ -393,7 +406,7 @@ func (s *Service) dailyCheckZones(ctx context.Context, res *DailyCheckResult, ge
 				}
 				res.ZonesSkipped = append(res.ZonesSkipped, DailyCheckZone{ID: r.ZoneID, Name: r.Name, Reason: reason})
 			}
-			res.Reason = weather.SkipReason
+			s.skippedByWeather(res)
 			return nil
 		}
 	}

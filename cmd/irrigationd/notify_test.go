@@ -118,10 +118,55 @@ func TestNotifyDailyCheck(t *testing.T) {
 		ZonesWatered: []irrigation.DailyCheckZone{{Name: "Rasen", Duration: 12}},
 		ZonesSkipped: []irrigation.DailyCheckZone{{Name: "Beet", Reason: "HTTP 500", Error: "HTTP 500"}}})
 	e.o.DailyCheckResult(context.Background(), raw, "", 1, 1, "1 Zonen bewässert, 1 übersprungen, 1 Fehler")
-	e.want("warning", "Ergebnis des Daily-Checks", "1 Fehler\n- Rasen: 12 min\n- Beet: nicht bewässert, HTTP 500")
+	e.want("warning", "Daily-Check: 1 Zone bewässert, mit Fehlern", "1 Fehler\n- Rasen: 12 min\n- Beet: nicht bewässert, HTTP 500")
 	e.events.DailyCheck = false
 	e.o.DailyCheckResult(context.Background(), raw, "", 1, 1, "x")
 	e.none()
+}
+
+func TestNotifyDailyCheckNotWatered(t *testing.T) {
+	e := newNotifyEnv(t)
+	num := func(v float64) *float64 { return &v }
+	stale := "2026-07-01T06:00:00.000Z"
+	skipped := []irrigation.DailyCheckZone{{Name: "Rasen", Reason: weather.SkipReason}, {Name: "Beet", Reason: weather.SkipReason},
+		{Name: "Hecke", Reason: "Feuchtigkeit 60% über Schwellwert 40%"}}
+	zones := "\n- Rasen, Beet: nicht bewässert\n- Hecke: nicht bewässert, Feuchtigkeit 60% über Schwellwert 40%"
+	for _, tc := range []struct {
+		res              irrigation.DailyCheckResult
+		typ, title, body string
+	}{
+		{irrigation.DailyCheckResult{Weather: &weather.StatusRestriction{Reason: weather.ReasonRain, RainForecastMm: num(8.4000001), RainThresholdMm: num(5), ForecastDays: num(2)}},
+			"info", "nicht bewässert, Regen erwartet", "Erwarteter Regen in den nächsten 2 Tagen: 8,4 mm. Ab 5 mm wird nicht bewässert." + zones},
+		{irrigation.DailyCheckResult{Weather: &weather.StatusRestriction{Reason: weather.ReasonRain, RainForecastMm: num(5), RainThresholdMm: num(5), ForecastDays: num(1)}},
+			"info", "nicht bewässert, Regen erwartet", "in den nächsten 24 Stunden: 5 mm"},
+		{irrigation.DailyCheckResult{Weather: &weather.StatusRestriction{Reason: weather.ReasonTemperature, TemperatureCelsius: num(-1.5), MinimumTemperatureCelsius: num(5)}},
+			"info", "nicht bewässert, zu kalt", "Aktuelle Temperatur: -1,5 °C. Unter 5 °C wird nicht bewässert."},
+		{irrigation.DailyCheckResult{Weather: &weather.StatusRestriction{Reason: weather.ReasonStaleData, StaleAfter: &stale, OutageGraceMinutes: 120}},
+			"warning", "nicht bewässert, Wetterdaten fehlen", "Letztes erfolgreiches Wetter-Update: 01.07.2026 06:00."},
+		{irrigation.DailyCheckResult{Weather: &weather.StatusRestriction{Reason: weather.ReasonNoData}},
+			"warning", "nicht bewässert, Wetterdaten fehlen", "Es gibt keine aktuellen Wetterdaten.\n- Rasen"},
+		{irrigation.DailyCheckResult{Weather: &weather.StatusRestriction{Reason: weather.ReasonInvalidData}},
+			"warning", "nicht bewässert, Wetterdaten ungültig", "keine brauchbaren Werte"},
+		{irrigation.DailyCheckResult{Weather: &weather.StatusRestriction{Reason: weather.ReasonInvalidSettings}},
+			"warning", "nicht bewässert, Wetterregeln ungültig", "Bitte prüfen"},
+		{irrigation.DailyCheckResult{Weather: &weather.StatusRestriction{Reason: weather.ReasonSetupIncomplete}},
+			"warning", "nicht bewässert, Einrichtung unvollständig", "nicht abgeschlossen"},
+		{irrigation.DailyCheckResult{WinterMode: true, Reason: "Wintersperre aktiv"},
+			"info", "nicht bewässert, Wintersperre", "Wintersperre aktiv"},
+		{irrigation.DailyCheckResult{PausedUntil: "2026-07-03T06:00:00+02:00", Reason: "Pause aktiv"},
+			"info", "nicht bewässert, Pause", "Die Automatik pausiert bis 03.07.2026 06:00."},
+		{irrigation.DailyCheckResult{Reason: "Fehler: database is locked"},
+			"warning", "fehlgeschlagen", "Fehler: database is locked"},
+		{irrigation.DailyCheckResult{Reason: "0 Zonen bewässert, 3 übersprungen"},
+			"info", "nicht bewässert", "0 Zonen bewässert, 3 übersprungen"},
+	} {
+		if tc.res.Weather != nil {
+			tc.res.Reason, tc.res.ZonesSkipped = weather.SkipReason, skipped
+		}
+		raw, _ := json.Marshal(tc.res)
+		e.o.DailyCheckResult(context.Background(), raw, "", 0, len(tc.res.ZonesSkipped), tc.res.Reason)
+		e.want(tc.typ, "Daily-Check: "+tc.title, tc.body)
+	}
 }
 
 func TestNotifyWeather(t *testing.T) {

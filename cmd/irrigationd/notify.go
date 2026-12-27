@@ -9,6 +9,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"math"
+	"strconv"
 	"strings"
 	"time"
 
@@ -112,24 +114,110 @@ func (o *notifications) DailyCheckResult(_ context.Context, result []byte, _ str
 		o.log.Error("daily check result not readable", "error", err)
 		return
 	}
-	m := notify.Message{Title: "Ergebnis des Daily-Checks", Type: notify.Info}
+	o.n.Send("", o.dailyCheck(res, reason))
+}
+
+// dailyCheck words the result: the title says what happened, the body why.
+func (o *notifications) dailyCheck(res irrigation.DailyCheckResult, reason string) notify.Message {
+	m := notify.Message{Type: notify.Info}
+	outcome, text := "nicht bewässert", reason
+	switch n := len(res.ZonesWatered); {
+	case res.Weather != nil:
+		var attention bool
+		outcome, text, attention = o.weatherSkip(*res.Weather)
+		outcome = "nicht bewässert, " + outcome
+		if attention {
+			m.Type = notify.Warning
+		}
+	case res.WinterMode:
+		outcome = "nicht bewässert, Wintersperre"
+	case res.PausedUntil != "":
+		outcome = "nicht bewässert, Pause"
+		if t, err := time.Parse(time.RFC3339, res.PausedUntil); err == nil {
+			text = "Die Automatik pausiert bis " + o.time(t) + "."
+		}
+	case strings.HasPrefix(reason, "Fehler: "):
+		outcome = "fehlgeschlagen"
+		m.Type = notify.Warning
+	case n == 1:
+		outcome = "1 Zone bewässert"
+	case n > 1:
+		outcome = fmt.Sprintf("%d Zonen bewässert", n)
+	}
+
 	var b strings.Builder
-	b.WriteString(reason)
+	b.WriteString(text)
+	failed := false
 	for _, z := range res.ZonesWatered {
 		fmt.Fprintf(&b, "\n- %s: %d min", z.Name, z.Duration)
 		if z.Error != "" {
 			fmt.Fprintf(&b, ", Fehler: %s", z.Error)
-			m.Type = notify.Warning
+			failed = true
 		}
 	}
+	// Zones skipped for the same reason share a line.
+	var reasons []string
+	names := map[string][]string{}
 	for _, z := range res.ZonesSkipped {
-		fmt.Fprintf(&b, "\n- %s: nicht bewässert, %s", z.Name, z.Reason)
-		if z.Error != "" {
-			m.Type = notify.Warning
+		if _, ok := names[z.Reason]; !ok {
+			reasons = append(reasons, z.Reason)
+		}
+		names[z.Reason] = append(names[z.Reason], z.Name)
+		failed = failed || z.Error != ""
+	}
+	for _, r := range reasons {
+		fmt.Fprintf(&b, "\n- %s: nicht bewässert", strings.Join(names[r], ", "))
+		if r != weather.SkipReason { // explained above
+			b.WriteString(", " + r)
 		}
 	}
-	m.Body = b.String()
-	o.n.Send("", m)
+	if failed {
+		outcome += ", mit Fehlern"
+		m.Type = notify.Warning
+	}
+	m.Title, m.Body = "Daily-Check: "+outcome, b.String()
+	return m
+}
+
+// weatherSkip explains in a few words and in full why the weather rules
+// skipped the watering; attention: not the weather is the reason, but
+// missing data or the settings.
+func (o *notifications) weatherSkip(r weather.StatusRestriction) (short, text string, attention bool) {
+	switch r.Reason {
+	case weather.ReasonRain:
+		period := "in den nächsten 24 Stunden"
+		if r.ForecastDays != nil && *r.ForecastDays > 1 {
+			period = fmt.Sprintf("in den nächsten %s Tagen", decimal(r.ForecastDays))
+		}
+		return "Regen erwartet", fmt.Sprintf("Erwarteter Regen %s: %s mm. Ab %s mm wird nicht bewässert.",
+			period, decimal(r.RainForecastMm), decimal(r.RainThresholdMm)), false
+	case weather.ReasonTemperature:
+		return "zu kalt", fmt.Sprintf("Aktuelle Temperatur: %s °C. Unter %s °C wird nicht bewässert.",
+			decimal(r.TemperatureCelsius), decimal(r.MinimumTemperatureCelsius)), false
+	case weather.ReasonNoData, weather.ReasonStaleData:
+		text = "Es gibt keine aktuellen Wetterdaten."
+		if r.StaleAfter != nil {
+			if t, err := time.Parse(time.RFC3339, *r.StaleAfter); err == nil {
+				text += " Letztes erfolgreiches Wetter-Update: " + o.time(t.Add(-time.Duration(r.OutageGraceMinutes)*time.Minute)) + "."
+			}
+		}
+		return "Wetterdaten fehlen", text, true
+	case weather.ReasonInvalidData:
+		return "Wetterdaten ungültig", "Der Wetterdienst hat keine brauchbaren Werte für Regen oder Temperatur geliefert.", true
+	case weather.ReasonInvalidSettings:
+		return "Wetterregeln ungültig", "Die Wetterregeln in den Einstellungen sind ungültig. Bitte prüfen.", true
+	case weather.ReasonSetupIncomplete:
+		return "Einrichtung unvollständig", "Die Einrichtung ist nicht abgeschlossen. Bitte in den Einstellungen abschließen.", true
+	}
+	return "Wetter", weather.SkipReason, false
+}
+
+// decimal formats a value of the weather rules with at most one decimal.
+func decimal(v *float64) string {
+	if v == nil {
+		return "?"
+	}
+	return strings.ReplaceAll(strconv.FormatFloat(math.Round(*v*10)/10, 'f', -1, 64), ".", ",")
 }
 
 // watchWeather reports once that the automations are suspended because
