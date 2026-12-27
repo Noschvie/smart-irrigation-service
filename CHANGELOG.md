@@ -68,6 +68,12 @@ backend) used [Semantic Versioning](https://semver.org/).
   im Log.
 
 ### Changed
+- Tasmota: Schaltet ein Geraet waehrend eines Laufs selbst ab, etwa nach
+  `PulseTime`, gilt der Schritt nicht mehr als erledigt (#114). Er endet
+  sofort als fehlgeschlagen mit der tatsaechlichen Dauer („Vom Gerät nach
+  15:00 von 20:00 Minuten abgeschaltet“), sichtbar im Verlauf, als
+  Live-Meldung und in der Benachrichtigung „Ventilfehler“; danach folgt die
+  naechste Zone.
 - Benachrichtigung zum Daily-Check (#116): Betreff und Text nennen jetzt den
   konkreten Grund mit Werten, etwa die erwartete Regenmenge und die Schwelle,
   statt nur „Wetterbedingungen oder fehlende Wetterdaten“. Das Ergebnis des

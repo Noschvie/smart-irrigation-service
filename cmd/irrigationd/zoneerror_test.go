@@ -47,4 +47,11 @@ func TestZoneErrorEvent(t *testing.T) {
 			t.Errorf("stop failure has %s: %v", k, d)
 		}
 	}
+
+	// The text of an early end by the device names the zone.
+	d = zoneErrorEvent(control.Failure{ZoneID: 1, ZoneName: "Rasen", Phase: control.PhaseDeviceOff, At: at,
+		Err: &control.EarlyOffError{Ran: 15 * time.Minute, Planned: 20 * time.Minute}})["data"].(map[string]any)
+	if d["phase"] != "device_off" || d["error"] != `Zone "Rasen": Vom Gerät nach 15:00 von 20:00 Minuten abgeschaltet` {
+		t.Errorf("early end %v", d)
+	}
 }

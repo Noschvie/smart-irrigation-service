@@ -263,6 +263,7 @@ func TestRunReasonsExistInTheBackend(t *testing.T) {
 		`"Interlock: Zone %q konnte nicht ausgeschaltet werden: %v"`:                     {`Interlock: Zone "A" konnte nicht ausgeschaltet werden: Zone "A" konnte nicht ausgeschaltet werden: Abschalten vom Gerät nicht bestätigt`, "Zone “A” could not be switched off beforehand: The device did not confirm switching off"},
 		`"Zone %q konnte nicht eingeschaltet werden: %v"`:                                {`Zone "A" konnte nicht eingeschaltet werden: x`, "Zone “A” could not be switched on: x"},
 		`"Zone %q konnte nicht ausgeschaltet werden: %v"`:                                {`Zone "A" konnte nicht ausgeschaltet werden: x`, "Zone “A” could not be switched off: x"},
+		`"Vom Gerät nach %s von %s Minuten abgeschaltet"`:                                {"Vom Gerät nach 15:00 von 20:00 Minuten abgeschaltet", "Switched off by the device after 15:00 of 20:00 minutes"},
 		`"Fehler: " + err.Error()`:                                                       {"Fehler: Zone nicht gefunden", "Error: Zone not found"},
 	} {
 		if !strings.Contains(source.String(), format) {

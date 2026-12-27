@@ -163,7 +163,7 @@ func MoistureUpdate(zoneID int64, zoneName string, moisture float64, at time.Tim
 }
 
 // ZoneError is {"type":"zone_error","data":data}: a failed valve command
-// (BE-02). It is an addition of the Go backend; the Node backend never
+// (BE-02) or a valve closed early by its device (#114). It is an addition of the Go backend; the Node backend never
 // reported failures.
 func ZoneError(data map[string]any) map[string]any {
 	return map[string]any{"type": "zone_error", "data": data}

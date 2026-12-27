@@ -562,5 +562,6 @@
   "runs.reason.interlock": "Zone „%s“ ließ sich vorher nicht ausschalten: %s",
   "runs.reason.start_failed": "Zone „%s“ ließ sich nicht einschalten: %s",
   "runs.reason.stop_failed": "Zone „%s“ ließ sich nicht ausschalten: %s",
+  "runs.reason.device_off": "Vom Gerät nach %s von %s Minuten abgeschaltet",
   "runs.reason.error": "Fehler: %s"
 }

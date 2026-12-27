@@ -129,7 +129,9 @@ type DailyCheckZone struct {
 	Hint string `json:"hint,omitempty"`
 	// Error: a valve command of the zone failed (BE-02): switching on or
 	// the interlock before it (zone in zonesSkipped), or switching off at
-	// the end of its duration (zone in zonesWatered, valve state unknown).
+	// the end of its duration (zone in zonesWatered, valve state unknown),
+	// or the device closed the valve early (zone in zonesWatered, Duration
+	// is the time it was open, #114).
 	Error string `json:"error,omitempty"`
 }
 
@@ -176,6 +178,15 @@ func stepRan(st control.StepStatus) bool {
 		return st.Feedback != ""
 	}
 	return false
+}
+
+// stepMinutes is the planned duration of a step that ran, or how long the
+// valve was open if the device closed it early (#114).
+func stepMinutes(st control.StepStatus) int64 {
+	if st.Ran > 0 {
+		return int64(st.Ran / time.Minute)
+	}
+	return int64(st.Duration / time.Minute)
 }
 
 // stepError returns the error of a failed step, "" otherwise. Aborted
@@ -348,7 +359,7 @@ func (s *Service) dailyCheckSequence(ctx context.Context, res *DailyCheckResult,
 	for i, step := range st.Steps {
 		z := DailyCheckZone{ID: step.ZoneID, Name: names[step.ZoneID], Error: stepError(step)}
 		if stepRan(step) {
-			z.Duration = int64(step.Duration / time.Minute)
+			z.Duration = stepMinutes(step)
 			res.ZonesWatered = append(res.ZonesWatered, z)
 			if z.Error != "" {
 				failed++
@@ -455,7 +466,7 @@ func (s *Service) dailyCheckZones(ctx context.Context, res *DailyCheckResult, ge
 			res.ZonesSkipped = append(res.ZonesSkipped, z)
 			continue
 		}
-		z.Duration, z.Hint = r.Minutes, r.Hint
+		z.Duration, z.Hint = stepMinutes(ss), r.Hint
 		res.ZonesWatered = append(res.ZonesWatered, z)
 	}
 	res.Reason = fmt.Sprintf("%d Zonen bewässert, %d übersprungen", len(res.ZonesWatered), len(res.ZonesSkipped))
