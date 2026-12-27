@@ -2185,6 +2185,10 @@ components:
         state:
           type: string
           enum: [pending, running, done, failed, skipped, interrupted, aborted]
+          description: |
+            failed auch, wenn ein Tasmota-Geraet das Ventil vor dem Ende des
+            Schritts selbst geschlossen hat (#114); error nennt dann die
+            tatsaechliche und die geplante Dauer (Minuten:Sekunden).
         start_feedback:
           type: string
           enum: ['', none, confirmed, unconfirmed]

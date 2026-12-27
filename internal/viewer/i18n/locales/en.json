@@ -562,5 +562,6 @@
   "runs.reason.interlock": "Zone “%s” could not be switched off beforehand: %s",
   "runs.reason.start_failed": "Zone “%s” could not be switched on: %s",
   "runs.reason.stop_failed": "Zone “%s” could not be switched off: %s",
+  "runs.reason.device_off": "Switched off by the device after %s of %s minutes",
   "runs.reason.error": "Error: %s"
 }

@@ -180,7 +180,8 @@ func (f statusFanout) ZoneReported(ctx context.Context, z actuator.Zone, on bool
 	f.mq.ZoneReported(ctx, z, on)
 }
 
-// zoneErrorEvent is the WebSocket event of a failed valve command (BE-02).
+// zoneErrorEvent is the WebSocket event of a failed valve command (BE-02)
+// or of a valve closed early by its device (#114).
 func zoneErrorEvent(f control.Failure) map[string]any {
 	d := map[string]any{
 		"zone_id":        f.ZoneID,
@@ -198,6 +199,9 @@ func zoneErrorEvent(f control.Failure) map[string]any {
 	if f.Phase == control.PhaseInterlock {
 		d["blocking_zone_id"] = f.BlockingZoneID
 		d["blocking_zone_name"] = f.BlockingZoneName
+	}
+	if f.Phase == control.PhaseDeviceOff { // the text names no zone
+		d["error"] = fmt.Sprintf("Zone %q: %v", f.ZoneName, f.Err)
 	}
 	return ws.ZoneError(d)
 }

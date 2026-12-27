@@ -85,6 +85,9 @@ func TestNotifyValve(t *testing.T) {
 	f.Phase, f.BlockingZoneID, f.BlockingZoneName = control.PhaseInterlock, 2, "Hecke"
 	e.o.valve(f)
 	e.want("failure", "Ventilfehler: Rasen nicht gestartet", "„Hecke“ ist möglicherweise noch offen")
+	f.Phase, f.Err = control.PhaseDeviceOff, &control.EarlyOffError{Ran: 15 * time.Minute, Planned: 20 * time.Minute}
+	e.o.valve(f)
+	e.want("warning", "Rasen: vorzeitig vom Gerät abgeschaltet", "nach 15:00 von 20:00 Minuten abgeschaltet", "weniger Wasser")
 	e.events.ValveFailure = false
 	f.ZoneID = 3
 	e.o.valve(f)

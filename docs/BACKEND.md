@@ -415,9 +415,35 @@ Festlegungen (vom Product Owner am 2026-12-25 freigegeben):
   Tasmota PulseTime: the device closes the valve early`.
 - **A5:** Der Sollwert ist eine globale Option mit Standard 15 Minuten.
 
-Schaltet das Geraet waehrend eines Laufs vorzeitig ab, endet der Schritt
-weiterhin nach der geplanten Zeit als `done`. Das im Laufergebnis kenntlich
-zu machen, ist zurueckgestellt (#114, Teil C).
+**Vorzeitiges Abschalten durch das Geraet (#114, Teil C).** Meldet ein
+Tasmota-Geraet waehrend eines Schritts `OFF`, ohne dass das Backend
+abgeschaltet hat, endet der Schritt sofort als `failed` mit der tatsaechlichen
+Dauer im Grund: `Vom Gerät nach 15:00 von 20:00 Minuten abgeschaltet`
+(Minuten:Sekunden). Der Lauf geht nach der ueblichen Pause mit der naechsten
+Zone weiter und endet als `partially_failed`, ohne erledigten Schritt als
+`failed`. Einen weiteren Abschaltbefehl sendet das Backend nicht, das Ventil
+ist laut Geraet aus. Dazu kommen:
+
+- Warnung im Log: `device closed the valve before the end of the step`,
+- Historie mit Ausloeser `device`/`tasmota`,
+- WebSocket-Ereignis `zone_error` mit `phase: device_off`,
+- Benachrichtigung ueber die Option `valveFailure`, als Warnung,
+- Daily-Check: Die Zone steht mit `error` und der tatsaechlichen Dauer
+  (volle Minuten) in `zonesWatered`.
+
+Regeln und Grenzen:
+
+- Die Ursache ist nicht erkennbar: Abgelaufenes `PulseTime` und Ausschalten
+  von Hand am Geraet sehen gleich aus.
+- Schaltet das Geraet hoechstens 10 Sekunden vor dem geplanten Ende ab, gilt
+  der Schritt als erledigt. Sonst schluege jeder Lauf fehl, dessen Dauer genau
+  `PulseTime` entspricht.
+- Hat das Geraet das Einschalten nie bestaetigt, zaehlt ein `OFF` nicht als
+  vorzeitig; die Meldung kann aelter sein als der Befehl.
+- Geht die Meldung verloren, etwa weil MQTT gerade getrennt ist, endet der
+  Schritt wie bisher nach der geplanten Zeit als `done`.
+- Loxone meldet keinen Zustand; dort ist ein vorzeitiges Ende nicht
+  erkennbar.
 
 **Schaltfehler im Detail (BE-02).** Jeder fehlgeschlagene Schaltbefehl
 erreicht den, der ihn ausgeloest hat, als Fehler; Fehler, die kein
@@ -432,6 +458,7 @@ API-Aufrufer sieht, gehen zusaetzlich an die WebSocket-Clients.
 | Tasmota antwortet nicht | Erfolg mit `confirmed:false`; kein Status gemeldet, Ventil `uncertain` bis zur Geraetemeldung | `TestUnconfirmedStart`, `TestStatusOnlyForKnownState` | `TestZoneStartTasmotaUnconfirmed` |
 | Fehler in Sequenz, Zeitplan, Feuchte-Automatik, Daily-Check oder MQTT-Befehl | WebSocket `zone_error`, Schritt im Laufstatus `failed`, Fehler im Log; der Lauf geht mit dem naechsten Schritt weiter | `TestFailureInSequence`, `TestFailureUnconfirmedOffAtStepEnd`, `TestZoneErrorEvent` (cmd) | `TestWebSocketZoneError` |
 | Abschalten am Ende eines Schritts scheitert oder wird nicht bestaetigt | `zone_error` mit `phase: stop`; Ventil `uncertain`, der naechste Schritt versucht es per Interlock erneut und startet nur, wenn das gelingt | `TestFailureInSequence`, `TestFailureUnconfirmedOffAtStepEnd` | – |
+| Tasmota-Geraet schaltet waehrend eines Schritts selbst ab (#114) | `zone_error` mit `phase: device_off`; Schritt `failed` mit tatsaechlicher Dauer, der Lauf geht weiter | `TestDeviceOffDuringStep`, `TestDeviceOffIgnored` | `TestRunTasmotaClosedEarly` |
 | Fehler im Daily-Check | Ergebnis mit `error` an der Zone und `x Fehler` im Grund (siehe Daily-Check) | `TestDailyCheckZonesFailures`, `TestDailyCheckSequenceFailures` | – |
 
 Festlegungen (vom Product Owner am 2026-12-09 freigegeben):
@@ -439,7 +466,8 @@ Festlegungen (vom Product Owner am 2026-12-09 freigegeben):
 - **Ereignis `zone_error`.** Der WebSocket sendet fuer jeden
   fehlgeschlagenen Schaltbefehl und fuer ein unbestaetigtes Abschalten am
   Ende eines Schritts `{"type":"zone_error","data":{...}}` mit `zone_id`,
-  `zone_name`, `phase` (`start`, `stop`, `interlock`), `error`,
+  `zone_name`, `phase` (`start`, `stop`, `interlock`, seit #114 auch
+  `device_off`), `error`,
   `trigger_type`, `trigger_source` und `timestamp`; bei Fehlern eines
   Laufs zusaetzlich `run_id` und `run_kind` (`manual`, `sequence`,
   `schedule`, `daily_check`, `moisture`), beim Interlock
@@ -1070,7 +1098,7 @@ Benachrichtigung aus.
 
 | Ereignis | Option | Standard | Wann |
 |---|---|---|---|
-| Ventilfehler | `valveFailure` | an | jeder Schaltfehler nach BE-02 (Start, Stopp, Interlock) sowie Start, Zonen- und Globalstopp, die das Geraet nicht bestaetigt |
+| Ventilfehler | `valveFailure` | an | jeder Schaltfehler nach BE-02 (Start, Stopp, Interlock) sowie Start, Zonen- und Globalstopp, die das Geraet nicht bestaetigt; als Warnung, wenn ein Tasmota-Geraet das Ventil vorzeitig schliesst (#114) |
 | Wetterausfall | `weatherOutage` | an | Automatik ausgesetzt, weil seit 2 Stunden Wetterdaten fehlen; Entwarnung, sobald sie wieder da sind |
 | Lauf unterbrochen | `runInterrupted` | an | ein Neustart oder Absturz des Backends hat einen Lauf beendet; gemeldet beim naechsten Start, je Lauf einmal |
 | Daily-Check | `dailyCheck` | aus | Ergebnis jedes automatischen Daily-Checks |
@@ -1183,6 +1211,7 @@ Festlegungen C1 bis C4 vom Product Owner am 2026-12-25 bestaetigt (#116).
 | Globalstopp | Daily-Check und laufende Sequenzschritte laufen weiter (BE-01) | alle Laeufe abgebrochen, auch Automatik in Vorbereitung; Teilfehler als HTTP 502 mit `failed_zones` |
 | Einzelstopp einer Zone aus einem Ablauf | nur die Zone | der ganze Ablauf (E-04) |
 | Programmende | Ventile bleiben offen | alle Ventile werden abgeschaltet |
+| Tasmota-Geraet schaltet waehrend eines Laufs selbst ab | nicht erkennbar | Schritt `failed` mit tatsaechlicher Dauer (#114) |
 | Start nach einem Absturz | offene Ventile bleiben offen | als aktiv gespeicherte Zonen werden abgeschaltet, mit Wiederholung bis zum Erfolg (#114) |
 | `POST /api/zones` | ignoriert Steuerungsart, legt `tasmota` ohne Topic an (BE-03) | Steuerungsart und Ziel Pflicht, sonst 400 (E-05) |
 | Tasmota-Rueckmeldungen | nur fuer beim Verbinden bekannte Geraete (NEW-01) | fuer alle Geraete |

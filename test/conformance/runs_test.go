@@ -6,6 +6,7 @@ package conformance
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -130,4 +131,34 @@ func TestRunsWebSocketReconnect(t *testing.T) {
 		return e.run(t, second).Str(t, "state") == "aborted"
 	})
 	e.run(t, second).Kind(t, "finished_at", KString).Equal(t, "device_confirmed", false)
+}
+
+// A Tasmota device that closes its valve early (PulseTime) fails the step
+// with the time it ran; the next zone follows (#114).
+func TestRunTasmotaClosedEarly(t *testing.T) {
+	e := setup(t)
+	if !runsAvailable(t, e) {
+		return
+	}
+	sim := e.Sim(t)
+	sim.Reset(t)
+	e.stopAllAtEnd(t)
+	e.fullSeason(t)
+	device := unique("early")
+	a := e.newZone(t, zoneSpec{Method: MethodTasmota, TasmotaTopic: device})
+	b, output := e.loxoneZone(t)
+	id := e.newSequence(t, step(a, 5), step(b, 5))
+	runID := e.Call(t, "POST /sequences/{id}/start", nil, id).Expect(t, 200).Object(t).Success(t).Str(t, "run_id")
+	Eventually(t, 10*time.Second, "first zone on", func() bool {
+		return e.run(t, runID).ObjArr(t, "steps")[0].Str(t, "start_feedback") == "confirmed"
+	})
+	sim.Publish(t, "stat/"+device+"/POWER1", "OFF", false)
+	e.waitLoxone(t, sim, output, "1") // after the pause of 5 seconds
+	first := e.run(t, runID).Equal(t, "state", "running").Equal(t, "current_zone_id", b).ObjArr(t, "steps")[0]
+	first.Equal(t, "state", "failed").Equal(t, "device_confirmed", false)
+	if msg := first.Str(t, "error"); !strings.HasPrefix(msg, "Vom Gerät nach 0:") || !strings.HasSuffix(msg, " von 5:00 Minuten abgeschaltet") {
+		t.Errorf("error %q", msg)
+	}
+	e.valveState(t, a, "off")
+	e.zone(t, a).Equal(t, "is_active", 0)
 }

@@ -545,3 +545,16 @@ func TestDailyCheckSequenceFailures(t *testing.T) {
 		t.Errorf("reason %q", r.Reason)
 	}
 }
+
+// The result names how long the zone got water if the device closed the
+// valve early (#114).
+func TestStepMinutes(t *testing.T) {
+	st := control.StepStatus{State: control.StepFailed, Feedback: "confirmed", Duration: 20 * time.Minute}
+	if got := stepMinutes(st); got != 20 {
+		t.Errorf("planned: %d", got)
+	}
+	st.Ran = 15*time.Minute + 2*time.Second
+	if got := stepMinutes(st); got != 15 || !stepRan(st) {
+		t.Errorf("closed early: %d minutes, ran %v", got, stepRan(st))
+	}
+}

@@ -51,7 +51,7 @@ func (o *notifications) valve(f control.Failure) {
 	if !o.n.Configured() || !o.events().ValveFailure {
 		return
 	}
-	title := "Ventilfehler: " + f.ZoneName
+	title, kind := "Ventilfehler: "+f.ZoneName, notify.Failure
 	var b strings.Builder
 	switch f.Phase {
 	case control.PhaseInterlock:
@@ -59,12 +59,15 @@ func (o *notifications) valve(f control.Failure) {
 		fmt.Fprintf(&b, "%v.\n„%s“ ist möglicherweise noch offen. Bitte prüfen.", f.Err, f.BlockingZoneName)
 	case control.PhaseStart:
 		fmt.Fprintf(&b, "%v.\nDer Zustand des Ventils ist möglicherweise unklar. Bitte prüfen.", f.Err)
+	case control.PhaseDeviceOff:
+		title, kind = f.ZoneName+": vorzeitig vom Gerät abgeschaltet", notify.Warning
+		fmt.Fprintf(&b, "%v.\nDie Zone hat weniger Wasser bekommen als geplant. Mögliche Ursachen: PulseTime am Gerät zu kurz oder Relais von Hand ausgeschaltet.", f.Err)
 	default:
 		fmt.Fprintf(&b, "%v.\nDas Ventil ist möglicherweise noch offen. Bitte prüfen.", f.Err)
 	}
 	fmt.Fprintf(&b, "\n\nAuslöser: %s\nZeit: %s", triggerName(f.Trigger.Type), o.time(f.At))
 	o.n.Send(fmt.Sprintf("valve/%s/%d/%d", f.Phase, f.ZoneID, f.BlockingZoneID),
-		notify.Message{Title: title, Body: b.String(), Type: notify.Failure})
+		notify.Message{Title: title, Body: b.String(), Type: kind})
 }
 
 // interrupted reports a run that the end of the backend interrupted.

@@ -25,6 +25,8 @@
 //     every run and switches every valve off that is not known to be off.
 //     All waits are cancellable; a run that lost its valve never switches it
 //     off later, so old timers cannot stop later runs.
+//   - A device that closes the valve of a run by itself ends the step as
+//     failed (PhaseDeviceOff); the run goes on with the next step (#114).
 package control
 
 import (
@@ -121,6 +123,8 @@ type StepStatus struct {
 	Feedback     string // none, confirmed or unconfirmed after switching on
 	StopFeedback string // separate acknowledgement of switching off
 	Error        string
+	// Ran is how long the valve was open if the device closed it early (#114).
+	Ran time.Duration `json:",omitempty"`
 }
 
 // RunState is the state of a run.
@@ -211,9 +215,35 @@ const (
 	PhaseStart     = "start"     // switching the zone on failed
 	PhaseStop      = "stop"      // switching the zone off failed or was not confirmed
 	PhaseInterlock = "interlock" // another zone could not be switched off before the start
+	// PhaseDeviceOff is no failed command: the device closed the valve
+	// before the end of the step, e.g. after its PulseTime (#114).
+	PhaseDeviceOff = "device_off"
 )
 
-// Failure is a failed valve command, reported to Options.OnFailure so that
+// earlyOffTolerance: a device that switches off at most this long before the
+// end of a step has not shortened it. A PulseTime equal to the duration ends
+// slightly before the timer of the controller.
+const earlyOffTolerance = 10 * time.Second
+
+// deviceTrigger is the history trigger of a valve closed by its device.
+var deviceTrigger = Trigger{Type: "device", Source: "tasmota"}
+
+// EarlyOffError: the device closed the valve before the end of the step.
+type EarlyOffError struct {
+	Ran, Planned time.Duration
+}
+
+func (e *EarlyOffError) Error() string {
+	return fmt.Sprintf("Vom Gerät nach %s von %s Minuten abgeschaltet", minSec(e.Ran), minSec(e.Planned))
+}
+
+// minSec formats d as minutes and seconds (15:00).
+func minSec(d time.Duration) string {
+	s := int64(d.Round(time.Second) / time.Second)
+	return fmt.Sprintf("%d:%02d", s/60, s%60)
+}
+
+// Failure is a failed valve command or an early end by the device, reported to Options.OnFailure so that
 // clients learn of failures that no API caller sees, such as those of
 // sequences, schedules and automations (BE-02).
 type Failure struct {
@@ -240,9 +270,10 @@ type Options struct {
 	Clock     clock.Clock     // nil: clock.Real
 	Logger    *slog.Logger    // nil: discard
 	Status    StatusPublisher // nil: none
-	// OnFailure, if set, is called for every failed valve command and for
-	// an unconfirmed switch-off at the end of a step. It is called while
-	// valve commands are serialised and must not block.
+	// OnFailure, if set, is called for every failed valve command, for an
+	// unconfirmed switch-off at the end of a step and for a valve that its
+	// device closed early. It may be called while valve commands are
+	// serialised and must not block.
 	OnFailure func(Failure)
 	// OnUnconfirmed, if set, is called for a command that was delivered but
 	// not confirmed by the device and is no Failure: a start, a zone stop or
@@ -272,6 +303,14 @@ type valve struct {
 	state   valveState
 	owner   *run
 	release chan struct{} // closed when owner loses the valve
+	// opened and planned are the start and the duration of the owner's step.
+	opened  time.Time
+	planned time.Duration
+	// deviceOff receives how long the valve was open when the device closed
+	// it early; the valve is then no longer in Controller.valves.
+	deviceOff chan time.Duration
+	// closing: an OFF command is under way; an OFF report is its answer.
+	closing bool
 	// recovering: left open by an uncontrolled end of the backend and to be
 	// closed by the recovery; recoveryFailed: a failure was reported.
 	recovering, recoveryFailed bool
@@ -704,12 +743,12 @@ func (c *Controller) StartZone(zoneID int64, d time.Duration, t Trigger) (StartR
 	if err != nil {
 		return StartResult{}, err
 	}
-	res, release, err := c.switchOn(r, 0)
+	res, v, err := c.switchOn(r, 0)
 	if err != nil {
 		go c.finish(r)
 		return StartResult{RunID: r.status.ID}, err
 	}
-	go c.execute(r, 0, release)
+	go c.execute(r, 0, v)
 	return StartResult{RunID: r.status.ID, Feedback: res.Feedback}, nil
 }
 
@@ -728,8 +767,8 @@ func (c *Controller) StartRun(spec RunSpec) (string, error) {
 }
 
 // execute runs the steps of r. If first >= 0, step first is already
-// switched on and release is its release channel.
-func (c *Controller) execute(r *run, first int, release <-chan struct{}) {
+// switched on and v is its valve.
+func (c *Controller) execute(r *run, first int, v *valve) {
 	defer c.finish(r)
 	c.mu.Lock()
 	r.status.State = RunRunning
@@ -766,7 +805,7 @@ func (c *Controller) execute(r *run, first int, release <-chan struct{}) {
 				}
 			}
 			var err error
-			_, release, err = c.switchOn(r, i)
+			_, v, err = c.switchOn(r, i)
 			if err != nil {
 				if r.ctx.Err() != nil {
 					return
@@ -778,7 +817,10 @@ func (c *Controller) execute(r *run, first int, release <-chan struct{}) {
 		select {
 		case <-timer.C():
 			c.switchOffOwned(r, i)
-		case <-release:
+		case ran := <-v.deviceOff:
+			timer.Stop()
+			c.deviceClosed(r, i, v.zone, ran)
+		case <-v.release:
 			// Another start took the valve over: this run ends.
 			timer.Stop()
 			c.setStep(r, i, StepInterrupted, "", nil)
@@ -796,8 +838,25 @@ func (c *Controller) switchCtx() (context.Context, context.CancelFunc) {
 	return context.WithTimeout(context.Background(), c.o.SwitchTimeout)
 }
 
+// deviceClosed ends step i of r, whose valve the device closed after ran.
+func (c *Controller) deviceClosed(r *run, i int, z actuator.Zone, ran time.Duration) {
+	err := &EarlyOffError{Ran: ran, Planned: r.spec.Steps[i].Duration}
+	c.log.Warn("device closed the valve before the end of the step", "zone", z.ID, "name", z.Name,
+		"run", r.status.ID, "ran", ran.Round(time.Second).String(), "planned", err.Planned.String())
+	ctx, cancel := c.switchCtx()
+	defer cancel()
+	c.dbErr("write history", z.ID, c.o.Store.WriteHistory(ctx, store.HistoryEntry{
+		ZoneID: z.ID, ZoneName: z.Name, TriggerType: deviceTrigger.Type, TriggerSource: deviceTrigger.Source, ControlMethod: z.Method,
+	}))
+	c.mu.Lock()
+	r.status.Steps[i].Ran = ran
+	c.mu.Unlock()
+	c.setStep(r, i, StepFailed, "", err)
+	c.fail(c.runFailure(r, z, PhaseDeviceOff, r.spec.Start, err))
+}
+
 // switchOn switches step i of r on, after the interlock.
-func (c *Controller) switchOn(r *run, i int) (actuator.Result, <-chan struct{}, error) {
+func (c *Controller) switchOn(r *run, i int) (actuator.Result, *valve, error) {
 	st := r.spec.Steps[i]
 	c.setStep(r, i, StepRunning, "", nil)
 	c.switchMu.Lock()
@@ -866,7 +925,8 @@ func (c *Controller) switchOn(r *run, i int) (actuator.Result, <-chan struct{}, 
 		return actuator.Result{}, nil, serr
 	}
 
-	v := &valve{zone: z, state: valveOn, owner: r, release: make(chan struct{})}
+	v := &valve{zone: z, state: valveOn, owner: r, release: make(chan struct{}),
+		opened: c.clk.Now(), planned: st.Duration, deviceOff: make(chan time.Duration, 1)}
 	if res.Feedback == actuator.Unconfirmed {
 		v.state = valveUncertain
 	}
@@ -903,7 +963,7 @@ func (c *Controller) switchOn(r *run, i int) (actuator.Result, <-chan struct{}, 
 		c.setStep(r, i, StepAborted, "", ErrAborted)
 		return actuator.Result{}, nil, ErrAborted
 	}
-	return res, v.release, nil
+	return res, v, nil
 }
 
 // openValves returns the targets of the valves not known to be off, except
@@ -956,9 +1016,17 @@ func (c *Controller) dbErr(op string, zone int64, err error) {
 func (c *Controller) switchOffLocked(z actuator.Zone, t Trigger) (actuator.Result, error) {
 	ctx, cancel := c.switchCtx()
 	defer cancel()
+	c.mu.Lock()
+	if v := c.valves[z.ID]; v != nil {
+		v.closing = true
+	}
+	c.mu.Unlock()
 	res, err := c.o.Actuators.Switch(ctx, z, false)
 	c.mu.Lock()
 	v := c.valves[z.ID]
+	if v != nil {
+		v.closing = false
+	}
 	if v != nil && !(err != nil && actuator.NotSent(err)) {
 		v.releaseOwner()
 	}
@@ -1215,8 +1283,9 @@ func (c *Controller) StopAll(ctx context.Context, t Trigger) (StopAllResult, err
 
 // DeviceFeedback takes a state reported by a Tasmota device: the zones on
 // that relay are stored as active or inactive and the valve state follows
-// the report. It never waits for a valve command. It returns the zones of
-// the relay.
+// the report. An OFF that the controller did not request ends the step of the
+// run that owns the valve (#114). It never waits for a valve command. It
+// returns the zones of the relay.
 func (c *Controller) DeviceFeedback(ctx context.Context, rep actuator.Report) []store.ZoneTarget {
 	zs, err := c.o.Store.ZonesByTasmota(ctx, rep.Device, rep.Relay)
 	if err != nil {
@@ -1232,6 +1301,9 @@ func (c *Controller) DeviceFeedback(ctx context.Context, rep actuator.Report) []
 			c.valves[zt.ID] = &valve{zone: ToZone(zt), state: valveOn}
 		case rep.On:
 			v.state = valveOn
+		case v != nil && c.closedEarly(v, rep):
+			v.deviceOff <- c.clk.Now().Sub(v.opened)
+			delete(c.valves, zt.ID)
 		case v != nil && v.owner == nil:
 			delete(c.valves, zt.ID)
 		}
@@ -1242,6 +1314,16 @@ func (c *Controller) DeviceFeedback(ctx context.Context, rep actuator.Report) []
 		}
 	}
 	return zs
+}
+
+// closedEarly reports whether the OFF report rep means that the device closed
+// the valve of a run by itself and too early; mu must be held. The valve must
+// have been known to be on: after an unconfirmed ON the report may be older
+// than the command. The zone may have got another relay since the start.
+func (c *Controller) closedEarly(v *valve, rep actuator.Report) bool {
+	return v.owner != nil && !v.closing && v.state == valveOn &&
+		v.zone.Method == store.MethodTasmota && v.zone.TasmotaTopic == rep.Device && v.zone.Relay() == rep.Relay &&
+		v.opened.Add(v.planned).Sub(c.clk.Now()) > earlyOffTolerance
 }
 
 // Valve states reported by ValveState (GET /api/zones, BE-02).

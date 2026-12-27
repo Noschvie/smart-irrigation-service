@@ -346,6 +346,7 @@ var runReasonPatterns = []struct {
 	{regexp.MustCompile(`^Feuchtigkeit (\d+)% über Schwellwert (\d+)%$`), "moisture_above", false},
 	{regexp.MustCompile(`^Keine gültige Feuchtigkeitsmessung \(\w+\): Standarddauer$`), "moisture_default", false},
 	{regexp.MustCompile(`^(\d+) Zonen bewässert, (\d+) übersprungen$`), "daily_result", false},
+	{regexp.MustCompile(`^Vom Gerät nach (\d+:\d\d) von (\d+:\d\d) Minuten abgeschaltet$`), "device_off", false},
 	{regexp.MustCompile(`(?s)^Interlock: Zone "(.*?)" konnte nicht ausgeschaltet werden: (?:Zone ".*?" konnte nicht ausgeschaltet werden: )?(.*)$`), "interlock", true},
 	{regexp.MustCompile(`(?s)^Zone "(.*?)" konnte nicht eingeschaltet werden: (.*)$`), "start_failed", true},
 	{regexp.MustCompile(`(?s)^Zone "(.*?)" konnte nicht ausgeschaltet werden: (.*)$`), "stop_failed", true},

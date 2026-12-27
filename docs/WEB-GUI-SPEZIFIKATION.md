@@ -852,7 +852,9 @@ Schaltbefehle (BE-02), auch aus Sequenzen, Zeitplaenen und Automatiken:
 {"type":"zone_error","data":{"zone_id":2,"zone_name":"Beet","phase":"interlock","error":"Interlock: Zone \"Rasen\" konnte nicht ausgeschaltet werden: ...","trigger_type":"schedule","trigger_source":"schedule_3","run_id":"9f2c...","run_kind":"schedule","blocking_zone_id":1,"blocking_zone_name":"Rasen","timestamp":"2026-12-09T05:00:00.000Z"}}
 ```
 
-`phase` ist `start`, `stop` oder `interlock`; `run_id`/`run_kind` fehlen
+`phase` ist `start`, `stop`, `interlock` oder `device_off` (Tasmota-Geraet
+hat das Ventil vor dem Ende des Schritts geschlossen, #114);
+`run_id`/`run_kind` fehlen
 bei Einzel- und Globalstopp, `blocking_zone_*` ausser beim Interlock.
 Empfehlung: als Fehlermeldung anzeigen und die Zonenliste per REST
 abgleichen; `valve_state` zeigt dort, welches Ventil unklar ist.
