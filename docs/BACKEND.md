@@ -431,13 +431,17 @@ ist laut Geraet aus. Dazu kommen:
 - Daily-Check: Die Zone steht mit `error` und der tatsaechlichen Dauer
   (volle Minuten) in `zonesWatered`.
 
-Regeln und Grenzen:
+Festlegungen (vom Product Owner am 2026-12-27 bestaetigt):
 
-- Die Ursache ist nicht erkennbar: Abgelaufenes `PulseTime` und Ausschalten
-  von Hand am Geraet sehen gleich aus.
+- Die Benachrichtigung laeuft ueber `valveFailure`, auch wenn jemand das
+  Relais von Hand am Geraet ausschaltet: Von abgelaufenem `PulseTime` ist das
+  nicht zu unterscheiden.
 - Schaltet das Geraet hoechstens 10 Sekunden vor dem geplanten Ende ab, gilt
   der Schritt als erledigt. Sonst schluege jeder Lauf fehl, dessen Dauer genau
   `PulseTime` entspricht.
+
+Grenzen:
+
 - Hat das Geraet das Einschalten nie bestaetigt, zaehlt ein `OFF` nicht als
   vorzeitig; die Meldung kann aelter sein als der Befehl.
 - Geht die Meldung verloren, etwa weil MQTT gerade getrennt ist, endet der
