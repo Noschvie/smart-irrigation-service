@@ -69,6 +69,21 @@ type runReport struct {
 		ID   int64  `json:"id"`
 		Name string `json:"name"`
 	} `json:"sequenceRun"`
+	PausedUntil string `json:"pausedUntil"`
+	// Weather explains why the weather skipped the check, as restriction in
+	// GET /api/weather/status; reports of older backends have none.
+	Weather *runWeather `json:"weather"`
+}
+
+type runWeather struct {
+	Reason                    string           `json:"reason"`
+	RainForecastMm            lenient[float64] `json:"rainForecastMm"`
+	RainThresholdMm           lenient[float64] `json:"rainThresholdMm"`
+	ForecastDays              lenient[float64] `json:"forecastDays"`
+	TemperatureCelsius        lenient[float64] `json:"temperatureCelsius"`
+	MinimumTemperatureCelsius lenient[float64] `json:"minimumTemperatureCelsius"`
+	StaleAfter                string           `json:"staleAfter"`
+	OutageGraceMinutes        float64          `json:"outageGraceMinutes"`
 }
 
 type runReportZone struct {
@@ -131,7 +146,11 @@ func (r Run) zones() []RunStep {
 	for _, zone := range r.Result.V.ZonesSkipped {
 		i := slices.IndexFunc(steps, func(s RunStep) bool { return s.ZoneID == zone.ID })
 		if i < 0 {
-			steps = append(steps, RunStep{ZoneID: zone.ID, State: "skipped", Error: zone.Reason, name: zone.Name})
+			reason := zone.Reason
+			if r.Result.V.Weather != nil && reason == reasonWeather {
+				reason = "" // the run explains it in detail
+			}
+			steps = append(steps, RunStep{ZoneID: zone.ID, State: "skipped", Error: reason, name: zone.Name})
 			continue
 		}
 		steps[i].name = zone.Name

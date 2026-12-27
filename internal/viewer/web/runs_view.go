@@ -240,6 +240,9 @@ func (v RunsView) reason(ctx context.Context, r Run) string {
 	if outcome := r.outcome(); outcome == "completed" || outcome == outcomeRunning {
 		return ""
 	}
+	if value := v.reportReason(ctx, r); value != "" {
+		return value
+	}
 	if r.Reason != "" && r.Reason != reasonSomeFailed && r.Reason != reasonAllFailed {
 		if match := stoppedZone.FindStringSubmatch(r.Reason); match != nil {
 			id, _ := strconv.ParseInt(match[1], 10, 64)
@@ -261,7 +264,43 @@ func (v RunsView) reason(ctx context.Context, r Run) string {
 	return reasonText(ctx, cmp.Or(common, r.Reason))
 }
 
+// reportReason explains with the values of the report why the weather or a
+// pause skipped the daily check; "" if the report does not say more than
+// the reason of the run.
+func (v RunsView) reportReason(ctx context.Context, r Run) string {
+	report, lang, loc := r.Result.V, i18n.From(ctx), v.Now.Location()
+	if _, ok := parseBackendTime(report.PausedUntil, loc); ok && r.Reason == reasonPaused {
+		return i18n.Text(ctx, "runs.reason.paused_until", formatDateTime(lang, report.PausedUntil, loc))
+	}
+	w := report.Weather
+	if w == nil || r.Reason != reasonWeather {
+		return ""
+	}
+	switch w.Reason {
+	case "rain":
+		amount, threshold := formatValue(lang, w.RainForecastMm, " mm"), formatValue(lang, w.RainThresholdMm, " mm")
+		if w.ForecastDays.OK && w.ForecastDays.V > 1 {
+			return i18n.Text(ctx, "runs.reason.weather_rain_days", amount, formatNumber(lang, w.ForecastDays.V, false), threshold)
+		}
+		return i18n.Text(ctx, "runs.reason.weather_rain", amount, threshold)
+	case "temperature":
+		return i18n.Text(ctx, "runs.reason.weather_temperature", formatValue(lang, w.TemperatureCelsius, " °C"),
+			formatValue(lang, w.MinimumTemperatureCelsius, " °C"))
+	case "no_data", "stale_data":
+		if until, ok := parseBackendTime(w.StaleAfter, loc); ok {
+			last := until.Add(-time.Duration(w.OutageGraceMinutes * float64(time.Minute)))
+			return i18n.Text(ctx, "runs.reason.weather_stale", formatDateTime(lang, last.Format(time.RFC3339), loc))
+		}
+		return i18n.Text(ctx, "runs.reason.weather_no_data")
+	case "invalid_data", "invalid_settings", "setup_incomplete":
+		return i18n.Text(ctx, "runs.reason.weather_"+w.Reason)
+	}
+	return ""
+}
+
 const (
+	reasonPaused     = "Pause aktiv"
+	reasonWeather    = "Automatische Bewässerung wegen Wetterbedingungen oder fehlender Wetterdaten übersprungen"
 	reasonSomeFailed = "Mindestens ein Schritt fehlgeschlagen"
 	reasonAllFailed  = "Kein Schritt erfolgreich abgeschlossen"
 )
@@ -271,12 +310,12 @@ var stoppedZone = regexp.MustCompile(`^Zone (\d+) gestoppt$`)
 // runReasons translates the fixed German texts of the backend. A test
 // checks that the backend still uses them; other texts appear unchanged.
 var runReasons = map[string]string{
-	reasonSomeFailed:                                 "some_failed",
-	reasonAllFailed:                                  "all_failed",
-	"Wintersperre aktiv":                             "winter",
-	"Pause aktiv":                                    "paused",
-	"Zone nicht gefunden":                            "zone_missing",
-	"Ablauf abgebrochen":                             "aborted",
+	reasonSomeFailed:      "some_failed",
+	reasonAllFailed:       "all_failed",
+	"Wintersperre aktiv":  "winter",
+	reasonPaused:          "paused",
+	"Zone nicht gefunden": "zone_missing",
+	"Ablauf abgebrochen":  "aborted",
 	"Ventil durch spaeteren Start uebernommen":       "taken_over",
 	"Backend-Neustart; nicht fortgesetzt":            "restart",
 	"Backend-Shutdown; nicht fortgesetzt":            "shutdown",
@@ -284,7 +323,7 @@ var runReasons = map[string]string{
 	"Globalstopp läuft, Start nicht möglich":         "stop_in_progress",
 	"Abschalten vom Gerät nicht bestätigt":           "off_unconfirmed",
 	"Steuerungsart mqtt wird nicht mehr unterstützt": "legacy_mqtt",
-	"Automatische Bewässerung wegen Wetterbedingungen oder fehlender Wetterdaten übersprungen": "weather",
+	reasonWeather:              "weather",
 	"Keine Sequenz ausgewählt": "no_sequence",
 	"Sequenz nicht gefunden":   "sequence_missing",
 	"Ungültige Zonen-Daten":    "invalid_zone",
