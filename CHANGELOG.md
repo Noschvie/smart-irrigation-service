@@ -68,6 +68,10 @@ backend) used [Semantic Versioning](https://semver.org/).
   im Log.
 
 ### Changed
+- Benachrichtigung zum Daily-Check (#116): Betreff und Text nennen jetzt den
+  konkreten Grund mit Werten, etwa die erwartete Regenmenge und die Schwelle,
+  statt nur „Wetterbedingungen oder fehlende Wetterdaten“. Das Ergebnis des
+  Daily-Checks enthaelt dafuer zusaetzlich `weather`, auch per MQTT.
 - Viewer: Unter „Einstellungen“, Reiter „Anlage“, stehen die Kacheln fuer
   Loxone-Verbindung und Tasmota-`PulseTime` nebeneinander; auf schmalen
   Bildschirmen (Telefon) weiterhin untereinander.
