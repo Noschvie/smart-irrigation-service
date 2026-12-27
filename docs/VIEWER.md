@@ -456,7 +456,11 @@ steht dort die Nummer.
   Wetter oder Saison stammt, bei einem Rueckfall auch den Grund.
 - **Gruende:** Das Backend liefert deutsche Texte. `runs_view.go` uebersetzt
   die bekannten; unbekannte, etwa Netzwerkfehler, erscheinen unveraendert. Ein
-  Test prueft, dass die uebersetzten Texte im Backend noch vorkommen.
+  Test prueft, dass die uebersetzten Texte im Backend noch vorkommen. Entfiel
+  die taegliche Pruefung wegen Wetter oder Pause, steht statt des allgemeinen
+  Texts der konkrete Grund mit Werten aus `result.weather` und
+  `result.pausedUntil`, z. B. „Regen erwartet: 8,4 mm in 2 Tagen, Schwelle
+  5 mm“. Aeltere Laeufe ohne diese Angaben behalten den allgemeinen Text.
 - **Filter:** `?zone=<ID>&result=<Ergebnis>&limit=<Anzahl>`; unbekannte Werte
   werden ignoriert. Die Zonenauswahl enthaelt auch geloeschte Zonen, die in der
   Historie noch vorkommen, und ist nach Namen sortiert, Zahlen nach ihrem Wert

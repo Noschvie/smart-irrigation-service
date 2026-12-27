@@ -14,6 +14,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Noschvie/smart-irrigation-service/internal/viewer/auth"
 	"github.com/Noschvie/smart-irrigation-service/internal/viewer/i18n"
@@ -276,6 +277,44 @@ func TestRunReasonsExistInTheBackend(t *testing.T) {
 	}
 	if got := reasonText(ctx, "unbekannt"); got != "unbekannt" {
 		t.Errorf("unknown text = %q", got)
+	}
+}
+
+func TestRunReasonOfTheReport(t *testing.T) {
+	loc, err := time.LoadLocation("Europe/Vienna")
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := RunsView{Now: time.Date(2026, 12, 27, 13, 0, 0, 0, loc)}
+	const generic = "Wegen Wetter oder fehlender Wetterdaten übersprungen"
+	for _, tc := range []struct{ reason, report, want string }{
+		{reasonWeather, `{"weather":{"reason":"rain","rainForecastMm":8.44,"rainThresholdMm":5,"forecastDays":2}}`, "Regen erwartet: 8,4 mm in 2 Tagen, Schwelle 5 mm"},
+		{reasonWeather, `{"weather":{"reason":"rain","rainForecastMm":5,"rainThresholdMm":5,"forecastDays":1}}`, "Regen erwartet: 5 mm in 24 Stunden, Schwelle 5 mm"},
+		{reasonWeather, `{"weather":{"reason":"temperature","temperatureCelsius":-1.5,"minimumTemperatureCelsius":5}}`, "Zu kalt: -1,5 °C, Mindestwert 5 °C"},
+		{reasonWeather, `{"weather":{"reason":"stale_data","staleAfter":"2026-12-27T06:00:00.000Z","outageGraceMinutes":120}}`, "Keine aktuellen Wetterdaten, letztes Update 27.12.26, 05:00"},
+		{reasonWeather, `{"weather":{"reason":"no_data","staleAfter":null}}`, "Keine Wetterdaten vorhanden"},
+		{reasonWeather, `{"weather":{"reason":"invalid_data"}}`, "Wetterdienst lieferte keine brauchbaren Werte"},
+		{reasonWeather, `{"weather":{"reason":"invalid_settings"}}`, "Wetterregeln in den Einstellungen ungültig"},
+		{reasonWeather, `{"weather":{"reason":"setup_incomplete"}}`, "Einrichtung nicht abgeschlossen"},
+		{reasonWeather, `{"weather":{"reason":"something_new"}}`, generic},
+		{reasonWeather, `{}`, generic}, // report of an older backend
+		{reasonPaused, `{"pausedUntil":"2027-01-03T06:00:00+01:00"}`, "Automatik pausiert bis 03.01.27, 06:00"},
+		{reasonPaused, `{}`, "Pause aktiv"},
+	} {
+		var run Run
+		answer := fmt.Sprintf(`{"kind":"daily_check","state":"completed","reason":%q,"result":%s}`, tc.reason, tc.report)
+		if err := json.Unmarshal([]byte(answer), &run); err != nil {
+			t.Fatal(err)
+		}
+		if got := v.reason(i18n.WithLang(context.Background(), i18n.German), run); got != tc.want {
+			t.Errorf("%s: %q, want %q", tc.report, got, tc.want)
+		}
+	}
+	// The zones do not repeat what the run explains.
+	run := Run{}
+	run.Result.V = runReport{Weather: &runWeather{Reason: "rain"}, ZonesSkipped: []runReportZone{{ID: 1, Reason: reasonWeather}, {ID: 2, Reason: "Noch über Schwellwert"}}}
+	if z := run.zones(); z[0].Error != "" || z[1].Error != "Noch über Schwellwert" {
+		t.Errorf("zones: %+v", z)
 	}
 }
 
